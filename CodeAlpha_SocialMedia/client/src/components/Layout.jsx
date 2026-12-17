@@ -143,11 +143,37 @@ export default function Layout() {
   }
 
   if (!user) {
+    const signingIn = location.pathname === '/login' || location.pathname === '/register';
+    if (signingIn) {
+      return (
+        <div className="shell auth-shell">
+          <a className="skip-link" href="#main-content">
+            Skip to content
+          </a>
+          <main id="main-content" className="auth-main">
+            <Outlet />
+          </main>
+        </div>
+      );
+    }
     return (
       <div className="shell shell-guest">
         <a className="skip-link" href="#main-content">
           Skip to content
         </a>
+        <header className="topbar">
+          <Link to="/login" className="brand">
+            Lumen
+          </Link>
+          <div className="topbar-actions">
+            <Link to="/login" className="btn btn-small">
+              Sign in
+            </Link>
+            <Link to="/register" className="text-btn">
+              Join
+            </Link>
+          </div>
+        </header>
         <main id="main-content" className="guest-main">
           <AnimatePresence mode="wait">
             <motion.div

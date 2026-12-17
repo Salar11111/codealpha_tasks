@@ -116,7 +116,8 @@ function showSignInPrompt() {
   signInBanner.setAttribute('role', 'alert');
   signInBanner.style.cssText =
     'position:fixed;bottom:0;left:0;right:0;z-index:10001;display:flex;gap:12px;align-items:center;' +
-    'justify-content:center;padding:12px 16px;background:#16181d;color:#fff;font:500 14px/1.4 system-ui,sans-serif';
+    'justify-content:center;padding:12px 16px;background:#1c1a16;color:#fffdf8;font:500 14px/1.4 inherit';
+  document.body.style.paddingBottom = '52px';
   const text = document.createElement('span');
   text.textContent = 'Your session ended. Sign in again to continue.';
   const link = document.createElement('a');
@@ -132,6 +133,7 @@ function hideSignInPrompt() {
     signInBanner.remove();
     signInBanner = null;
   }
+  if (typeof document !== 'undefined' && document.body) document.body.style.paddingBottom = '';
 }
 
 function handleUnauthorized() {

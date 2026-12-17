@@ -7,20 +7,26 @@ function readCookie(req, name) {
   return match ? decodeURIComponent(match.slice(name.length + 1)) : null;
 }
 
-export async function protect(req, res, next) {
+async function userFromRequest(req) {
   const header = req.headers.authorization || '';
-  const token = header.startsWith('Bearer ')
-    ? header.slice(7)
-    : readCookie(req, 'token');
-  if (!token) return res.status(401).json({ message: 'Unauthorized' });
-
+  const token = header.startsWith('Bearer ') ? header.slice(7) : readCookie(req, 'token');
+  if (!token) return null;
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    const user = await User.findById(decoded.id).select('-password');
-    if (!user) return res.status(401).json({ message: 'Unauthorized' });
-    req.user = user;
-    next();
+    return User.findById(decoded.id).select('-password');
   } catch {
-    return res.status(401).json({ message: 'Unauthorized' });
+    return null;
   }
+}
+
+export async function protect(req, res, next) {
+  const user = await userFromRequest(req);
+  if (!user) return res.status(401).json({ message: 'Unauthorized' });
+  req.user = user;
+  next();
+}
+
+export async function optionalAuth(req, _res, next) {
+  req.user = (await userFromRequest(req)) || null;
+  next();
 }

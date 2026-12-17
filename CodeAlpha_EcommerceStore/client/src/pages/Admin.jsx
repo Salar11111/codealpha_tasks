@@ -432,7 +432,7 @@ function ProductDialog({ open, onOpenChange, product, onSave }) {
                 {form.variants.map((variant, index) => (
                   <div
                     key={variant.key}
-                    className="grid grid-cols-[1fr_1fr_76px_36px] gap-2 sm:grid-cols-[1fr_1fr_90px_36px]"
+                    className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_90px_36px]"
                   >
                     <Input
                       aria-label="Variant size"
@@ -654,6 +654,7 @@ export default function Admin() {
   });
 
   const stats = statsQuery.data?.stats;
+  const restockWaitlist = statsQuery.data?.restockWaitlist || [];
   const recentOrders = statsQuery.data?.recentOrders || [];
   const products = productsQuery.data?.products || [];
   const orders = ordersQuery.data?.orders || [];
@@ -955,6 +956,22 @@ export default function Admin() {
                         <Badge tone={productStock(product) === 0 ? 'brand' : 'muted'}>
                           {productStock(product)} left
                         </Badge>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+
+              <section className="border border-line bg-surface p-5">
+                <h2 className="text-lg">Restock requests</h2>
+                {restockWaitlist.length === 0 ? (
+                  <p className="mt-3 text-[12px] text-muted">No one is waiting on a restock.</p>
+                ) : (
+                  <ul className="mt-3 space-y-2.5">
+                    {restockWaitlist.map((product) => (
+                      <li key={product.id} className="flex items-center justify-between gap-3 text-[12px]">
+                        <span className="min-w-0 truncate">{product.name}</span>
+                        <Badge tone="muted">{product.waiting} waiting</Badge>
                       </li>
                     ))}
                   </ul>

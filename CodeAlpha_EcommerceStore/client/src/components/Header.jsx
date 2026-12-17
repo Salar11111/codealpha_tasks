@@ -28,8 +28,8 @@ function MarqueeNote() {
     <div className="flex shrink-0 items-center">
       {NOTES.map((note) => (
         <span key={note} className="flex items-center whitespace-nowrap">
-          <span className="px-6 text-[10px] uppercase tracking-[0.22em]">{note}</span>
-          <span className="text-[8px] text-clay">◆</span>
+          <span className="px-6 text-[13px] uppercase tracking-[0.18em]">{note}</span>
+          <span className="inline-block h-1 w-1 bg-clay" aria-hidden="true" />
         </span>
       ))}
     </div>

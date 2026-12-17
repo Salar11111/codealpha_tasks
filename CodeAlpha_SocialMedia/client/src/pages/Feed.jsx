@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
@@ -11,11 +11,20 @@ import { SkeletonPost } from '../components/Skeleton';
 export default function Feed() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const { data: posts = [], error: queryError, isLoading: loading } = useQuery({
-    queryKey: ['posts', 'feed'],
-    queryFn: () => api('/posts/feed').then((result) => result.posts),
+  const DRAFT_KEY = 'lumen.composer.v1';
+  const [page, setPage] = useState(1);
+  const [posts, setPosts] = useState([]);
+  const { data: feed, error: queryError, isLoading: loading, isFetching } = useQuery({
+    queryKey: ['posts', 'feed', page],
+    queryFn: () => api(`/posts/feed?page=${page}&limit=8`),
   });
-  const [text, setText] = useState('');
+  const [text, setText] = useState(() => {
+    try {
+      return localStorage.getItem(DRAFT_KEY) || '';
+    } catch {
+      return '';
+    }
+  });
   const [file, setFile] = useState(null);
   const [error, setError] = useState('');
   const fileRef = useRef(null);
@@ -23,12 +32,35 @@ export default function Feed() {
   const publishMutation = useMutation({
     mutationFn: (body) => api('/posts', { method: 'POST', body }),
     onSuccess: () => {
+      setPage(1);
       queryClient.invalidateQueries({ queryKey: ['posts', 'feed'] });
       setText('');
+      try {
+        localStorage.removeItem(DRAFT_KEY);
+      } catch {
+        /* storage may be disabled */
+      }
       clearFile();
     },
     onError: (err) => setError(err.message),
   });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(DRAFT_KEY, text);
+    } catch {
+      /* storage may be disabled */
+    }
+  }, [text]);
+
+  useEffect(() => {
+    if (!feed?.posts) return;
+    setPosts((current) => {
+      if (page === 1) return feed.posts;
+      const seen = new Set(current.map((post) => post._id));
+      return [...current, ...feed.posts.filter((post) => !seen.has(post._id))];
+    });
+  }, [feed, page]);
 
   function clearFile() {
     setFile(null);
@@ -114,18 +146,15 @@ export default function Feed() {
         <PostCard
           key={post._id}
           post={post}
-          onChange={(next) =>
-            queryClient.setQueryData(['posts', 'feed'], (current = []) =>
-              current.map((item) => (item._id === next._id ? next : item))
-            )
-          }
-          onDelete={(id) =>
-            queryClient.setQueryData(['posts', 'feed'], (current = []) =>
-              current.filter((item) => item._id !== id)
-            )
-          }
+          onChange={(next) => setPosts((current) => current.map((item) => (item._id === next._id ? next : item)))}
+          onDelete={(id) => setPosts((current) => current.filter((item) => item._id !== id))}
         />
       ))}
+      {feed?.pages > page && (
+        <button type="button" className="btn btn-outline" disabled={isFetching} onClick={() => setPage((current) => current + 1)}>
+          {isFetching ? 'Loading…' : 'Load more'}
+        </button>
+      )}
     </section>
   );
 }

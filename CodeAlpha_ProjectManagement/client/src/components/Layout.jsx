@@ -112,6 +112,17 @@ export default function Layout({ children }) {
   if (loading) return <p className="muted page-pad">Loading your workspace…</p>;
 
   if (!user) {
+    const signingIn = location.pathname === '/login' || location.pathname === '/register';
+    if (signingIn) {
+      return (
+        <div className="shell auth-shell">
+          <a className="skip-link" href="#main-content">
+            Skip to content
+          </a>
+          <main id="main-content">{children}</main>
+        </div>
+      );
+    }
     return (
       <div className="shell shell-guest">
         <a className="skip-link" href="#main-content">

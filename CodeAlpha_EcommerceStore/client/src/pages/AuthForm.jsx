@@ -11,9 +11,9 @@ export default function AuthForm({ mode }) {
     <div className="grid min-h-[calc(100vh-160px)] lg:grid-cols-2">
       <div className="relative hidden overflow-hidden bg-paper-deep lg:block">
         <img
-          src="/products/hero-3.jpg"
-          alt="Atelier & Oak clothing"
-          className="absolute inset-0 h-full w-full object-cover"
+          src="/products/dresses-1.jpg"
+          alt="An off-shoulder floral dress"
+          className="absolute inset-0 h-full w-full object-cover object-[center_30%]"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-ink/55 via-transparent to-transparent" />
         <blockquote className="absolute bottom-10 left-10 right-10 max-w-md text-paper">

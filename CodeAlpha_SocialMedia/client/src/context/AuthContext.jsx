@@ -71,6 +71,14 @@ export function AuthProvider({ children }) {
         setUser(null);
         setNotifications([]);
       },
+      async updateProfile(name, bio) {
+        const data = await api('/users/me', { method: 'PUT', body: JSON.stringify({ name, bio }) });
+        setUser(data.user);
+        return data.user;
+      },
+      async changePassword(currentPassword, newPassword) {
+        await api('/auth/password', { method: 'PUT', body: JSON.stringify({ currentPassword, newPassword }) });
+      },
       setUser,
     }),
     [user, loading, notifications]

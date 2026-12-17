@@ -6,7 +6,6 @@ import rateLimit from 'express-rate-limit';
 import mongoSanitize from 'express-mongo-sanitize';
 import hpp from 'hpp';
 import { connectDB } from './config/db.js';
-import { asyncHandler } from './utils/asyncHandler.js';
 import authRoutes from './routes/auth.js';
 import productRoutes from './routes/products.js';
 import cartRoutes from './routes/cart.js';
@@ -39,15 +38,6 @@ app.use('/api/reviews', reviewRoutes);
 app.use('/api/wishlist', wishlistRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/newsletter', newsletterRoutes);
-// Restock notifications - public endpoint
-app.post('/api/restock-notifications', asyncHandler(async (req, res) => {
-  const { productId, email } = req.body;
-  if (!productId || !email) {
-    return res.status(400).json({ message: 'Product ID and email are required' });
-  }
-  console.log(`Restock notification requested: product ${productId}, email ${email}`);
-  res.json({ ok: true, message: 'You will be notified when this product is back in stock.' });
-}));
 
 app.use((req, res) => {
   res.status(404).json({ message: `Route not found: ${req.method} ${req.originalUrl}` });

@@ -78,6 +78,26 @@ router.get(
   })
 );
 
+router.put(
+  '/password',
+  protect,
+  body('currentPassword').notEmpty().withMessage('Current password is required'),
+  body('newPassword').isLength({ min: 6 }).withMessage('New password must be at least 6 characters'),
+  asyncHandler(async (req, res) => {
+    if (!check(req, res)) return;
+    if (req.body.currentPassword === req.body.newPassword) {
+      return res.status(400).json({ message: 'Choose a different password' });
+    }
+    const user = await User.findById(req.user._id);
+    if (!user || !(await bcrypt.compare(req.body.currentPassword, user.password))) {
+      return res.status(400).json({ message: 'Current password is incorrect' });
+    }
+    user.password = await bcrypt.hash(req.body.newPassword, 10);
+    await user.save();
+    res.json({ ok: true });
+  })
+);
+
 router.post('/logout', (_req, res) => {
   res.clearCookie('token', { path: '/' });
   res.json({ ok: true });

@@ -9,6 +9,8 @@ const Profile = lazy(() => import('./pages/Profile'));
 const EditProfile = lazy(() => import('./pages/EditProfile'));
 const Saved = lazy(() => import('./pages/Saved'));
 const FollowList = lazy(() => import('./pages/FollowList'));
+const PostPage = lazy(() => import('./pages/Post'));
+const NotFound = lazy(() => import('./pages/NotFound'));
 const AuthForm = lazy(() => import('./pages/AuthForm'));
 
 export default function App() {
@@ -52,22 +54,10 @@ export default function App() {
                 </ProtectedRoute>
               }
             />
-            <Route
-              path="/u/:username/:list"
-              element={
-                <ProtectedRoute>
-                  <FollowList />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/u/:username"
-              element={
-                <ProtectedRoute>
-                  <Profile />
-                </ProtectedRoute>
-              }
-            />
+            <Route path="/u/:username/:list" element={<FollowList />} />
+            <Route path="/u/:username" element={<Profile />} />
+            <Route path="/p/:id" element={<PostPage />} />
+            <Route path="*" element={<NotFound />} />
           </Route>
         </Routes>
         </Suspense>

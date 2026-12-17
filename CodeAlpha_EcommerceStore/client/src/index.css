@@ -139,6 +139,7 @@
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
+    scrollbar-color: var(--color-brand) var(--color-paper);
   }
 
   body {
@@ -161,6 +162,11 @@
   ::selection {
     background: var(--color-brand);
     color: #fffdf8;
+  }
+
+  input,
+  textarea {
+    caret-color: var(--color-brand);
   }
 
   :focus-visible {

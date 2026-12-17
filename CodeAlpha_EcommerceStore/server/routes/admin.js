@@ -105,7 +105,7 @@ router.get(
       Order.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
     ]);
 
-    const allProducts = await Product.find().select('variants.stock active');
+    const allProducts = await Product.find().select('name slug variants.stock active restockNotifications');
     const lowStock = allProducts.filter(
       (product) =>
         product.active !== false &&
@@ -125,7 +125,16 @@ router.get(
         products,
         lowStock,
         ordersByStatus: byStatus,
+        restockRequests: allProducts.reduce((sum, product) => sum + (product.restockNotifications?.length || 0), 0),
       },
+      restockWaitlist: allProducts
+        .filter((product) => product.restockNotifications?.length)
+        .map((product) => ({
+          id: product._id,
+          name: product.name,
+          slug: product.slug,
+          waiting: product.restockNotifications.length,
+        })),
       recentOrders,
     });
   })

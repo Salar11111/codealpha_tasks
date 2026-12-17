@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { when } from '../utils';
@@ -10,6 +10,7 @@ const UPLOADS_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 
 export default function PostCard({ post, onChange, onDelete }) {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [draft, setDraft] = useState(post.text);
@@ -30,6 +31,12 @@ export default function PostCard({ post, onChange, onDelete }) {
     window.setTimeout(() => setter(false), 420);
   }
 
+  function signInFirst() {
+    if (user) return true;
+    navigate('/login');
+    return false;
+  }
+
   async function loadComments() {
     const data = await api(`/posts/${post._id}/comments`);
     setComments(data.comments);
@@ -37,6 +44,7 @@ export default function PostCard({ post, onChange, onDelete }) {
   }
 
   async function like() {
+    if (!signInFirst()) return;
     setError('');
     try {
       const data = await api(`/posts/${post._id}/like`, { method: 'POST' });
@@ -70,6 +78,7 @@ export default function PostCard({ post, onChange, onDelete }) {
   }
 
   async function bookmark() {
+    if (!signInFirst()) return;
     const data = await api(`/posts/${post._id}/bookmark`, { method: 'POST' });
     if (data.post.saved) pulse(setSavePop);
     onChange(data.post);
@@ -84,8 +93,21 @@ export default function PostCard({ post, onChange, onDelete }) {
     setLikers(data.users);
   }
 
+  async function removeComment(item) {
+    setError('');
+    try {
+      await api(`/posts/${post._id}/comments/${item._id}`, { method: 'DELETE' });
+      const removed = new Set([item._id, ...comments.filter((entry) => String(entry.parent) === String(item._id)).map((entry) => entry._id)]);
+      setComments((current) => current.filter((entry) => !removed.has(entry._id)));
+      onChange({ ...post, commentCount: Math.max(0, (post.commentCount || 0) - removed.size) });
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
   async function addComment(event) {
     event.preventDefault();
+    if (!signInFirst()) return;
     setError('');
     try {
       const data = await api(`/posts/${post._id}/comments`, {
@@ -119,7 +141,9 @@ export default function PostCard({ post, onChange, onDelete }) {
             <strong>{post.author?.name}</strong>
           </Link>
           <p className="muted">
-            @{post.author?.username} · {when(post.createdAt)}
+            <Link to={`/p/${post._id}`}>
+              @{post.author?.username} · {when(post.createdAt)}
+            </Link>
           </p>
         </div>
       </header>
@@ -250,9 +274,14 @@ export default function PostCard({ post, onChange, onDelete }) {
                   </span>
                 </p>
                 <p>{item.text}</p>
-                <button type="button" className="text-btn" onClick={() => setReplyTo(item)}>
+                <button type="button" className="text-btn" onClick={() => (user ? setReplyTo(item) : navigate('/login'))}>
                   Reply
                 </button>
+                {(String(user?.id) === String(item.author?._id) || mine) && (
+                  <button type="button" className="text-btn" onClick={() => removeComment(item)}>
+                    Delete
+                  </button>
+                )}
               </div>
             </article>
           ))}

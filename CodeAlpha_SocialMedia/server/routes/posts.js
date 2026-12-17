@@ -6,12 +6,16 @@ import Post from '../models/Post.js';
 import Comment from '../models/Comment.js';
 import Follow from '../models/Follow.js';
 import Bookmark from '../models/Bookmark.js';
-import { protect } from '../middleware/auth.js';
+import { optionalAuth, protect } from '../middleware/auth.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { notifySocial } from '../utils/notify.js';
 
 const router = Router();
-router.use(protect);
+
+router.use((req, res, next) => {
+  const publicRead = req.method === 'GET' && /^\/[a-f\d]{24}(\/(comments|likes))?$/.test(req.path);
+  return publicRead ? optionalAuth(req, res, next) : protect(req, res, next);
+});
 
 const authorFields = 'name username';
 const uploadDir = path.join(process.cwd(), 'uploads');
@@ -46,12 +50,13 @@ function withImage(handler) {
 
 export async function presentPosts(posts, userId) {
   const ids = posts.map((post) => post._id);
+  const viewer = userId ? userId.toString() : '';
   const [counts, marks] = await Promise.all([
     Comment.aggregate([
       { $match: { post: { $in: ids } } },
       { $group: { _id: '$post', count: { $sum: 1 } } },
     ]),
-    Bookmark.find({ user: userId, post: { $in: ids } }).select('post'),
+    viewer ? Bookmark.find({ user: userId, post: { $in: ids } }).select('post') : [],
   ]);
   const countMap = new Map(counts.map((row) => [row._id.toString(), row.count]));
   const saved = new Set(marks.map((row) => row.post.toString()));
@@ -61,7 +66,7 @@ export async function presentPosts(posts, userId) {
       ...plain,
       image: plain.image || '',
       likeCount: plain.likes.length,
-      liked: plain.likes.some((id) => id.toString() === userId.toString()),
+      liked: viewer ? plain.likes.some((id) => id.toString() === viewer) : false,
       saved: saved.has(plain._id.toString()),
       commentCount: countMap.get(plain._id.toString()) || 0,
       likes: undefined,
@@ -209,6 +214,16 @@ router.post(
 );
 
 router.get(
+  '/:id',
+  asyncHandler(async (req, res) => {
+    const post = await Post.findById(req.params.id).populate('author', authorFields);
+    if (!post) return res.status(404).json({ message: 'Post not found' });
+    const [shaped] = await presentPosts([post], req.user?._id);
+    res.json({ post: shaped });
+  })
+);
+
+router.get(
   '/:id/likes',
   asyncHandler(async (req, res) => {
     const post = await Post.findById(req.params.id).populate('likes', 'name username');
@@ -258,6 +273,21 @@ router.post(
       );
     }
     res.status(201).json({ comment });
+  })
+);
+
+router.delete(
+  '/:id/comments/:commentId',
+  asyncHandler(async (req, res) => {
+    const post = await Post.findById(req.params.id);
+    if (!post) return res.status(404).json({ message: 'Post not found' });
+    const comment = await Comment.findOne({ _id: req.params.commentId, post: post._id });
+    if (!comment) return res.status(404).json({ message: 'Comment not found' });
+    const mine = comment.author.toString() === req.user._id.toString();
+    const ownsPost = post.author.toString() === req.user._id.toString();
+    if (!mine && !ownsPost) return res.status(403).json({ message: 'You cannot delete this comment' });
+    await Comment.deleteMany({ $or: [{ _id: comment._id }, { parent: comment._id }] });
+    res.json({ ok: true });
   })
 );
 

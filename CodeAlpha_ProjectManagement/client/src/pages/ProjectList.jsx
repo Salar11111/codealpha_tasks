@@ -22,7 +22,7 @@ function Progress({ counts = { todo: 0, inprogress: 0, done: 0 } }) {
 
 export default function ProjectList() {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, changePassword } = useAuth();
   const userId = user?.id;
   const { setTitle, refreshProjects } = useWorkspace();
   const queryClient = useQueryClient();
@@ -31,6 +31,8 @@ export default function ProjectList() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [dialogEntered, setDialogEntered] = useState(false);
+  const [password, setPassword] = useState({ currentPassword: '', newPassword: '' });
+  const [passwordNote, setPasswordNote] = useState('');
 
   const { data: projects = [], isLoading: loaded } = useQuery({
     queryKey: ['projects'],
@@ -40,6 +42,11 @@ export default function ProjectList() {
     queryKey: ['tasks', 'mine'],
     queryFn: () => api('/tasks/mine').then((result) => result.tasks),
   });
+  const { data: archived = [] } = useQuery({
+    queryKey: ['projects', 'archived'],
+    queryFn: () => api('/projects?archived=1').then((result) => result.projects),
+  });
+  const overdue = mine.filter((task) => task.dueDate && task.column !== 'done' && new Date(task.dueDate) < new Date());
 
   useEffect(() => {
     setTitle('Projects');
@@ -93,6 +100,7 @@ export default function ProjectList() {
           <h2>My work</h2>
         </div>
         {workLoaded && mine.length === 0 && <p className="muted">Nothing is assigned to you right now.</p>}
+        {overdue.length > 0 && <p className="muted">{overdue.length} overdue</p>}
         <div className="work-list">
           {mine.map((task) => (
             <Link key={task._id} to={`/projects/${task.project._id}?task=${task._id}`} className="work-row">
@@ -146,6 +154,83 @@ export default function ProjectList() {
             </li>
           ))}
         </ul>
+      </section>
+
+      {archived.length > 0 && (
+        <section className="section">
+          <div className="section-head">
+            <h2>Archived</h2>
+          </div>
+          <ul className="project-grid">
+            {archived.map((project) => (
+              <li key={project._id}>
+                <Link to={`/projects/${project._id}`} className="project-card">
+                  <strong>{project.name}</strong>
+                  <p>{project.description || 'Archived project'}</p>
+                </Link>
+                <button
+                  type="button"
+                  className="text-btn"
+                  onClick={() =>
+                    api(`/projects/${project._id}`, { method: 'PATCH', body: JSON.stringify({ archived: false }) }).then(() => {
+                      queryClient.invalidateQueries({ queryKey: ['projects'] });
+                    })
+                  }
+                >
+                  Restore
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section className="section">
+        <div className="section-head">
+          <h2>Password</h2>
+        </div>
+        <form
+          className="stack"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            setPasswordNote('');
+            setError('');
+            try {
+              await changePassword(password.currentPassword, password.newPassword);
+              setPassword({ currentPassword: '', newPassword: '' });
+              setPasswordNote('Password updated.');
+            } catch (err) {
+              setError(err.message);
+            }
+          }}
+        >
+          <label>
+            Current password
+            <input
+              type="password"
+              autoComplete="current-password"
+              value={password.currentPassword}
+              onChange={(event) => setPassword((current) => ({ ...current, currentPassword: event.target.value }))}
+              required
+            />
+          </label>
+          <label>
+            New password
+            <input
+              type="password"
+              autoComplete="new-password"
+              minLength={6}
+              value={password.newPassword}
+              onChange={(event) => setPassword((current) => ({ ...current, newPassword: event.target.value }))}
+              required
+            />
+          </label>
+          {passwordNote && <p className="muted">{passwordNote}</p>}
+          {error && !open && <p className="error">{error}</p>}
+          <button className="btn btn-small" type="submit">
+            Update password
+          </button>
+        </form>
       </section>
 
       {open && (

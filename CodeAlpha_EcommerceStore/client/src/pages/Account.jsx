@@ -23,6 +23,7 @@ export default function Account() {
     postalCode: '',
     country: 'United States',
   });
+  const [password, setPassword] = useState({ currentPassword: '', newPassword: '' });
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
 
@@ -71,6 +72,21 @@ export default function Account() {
       });
       setUser(data.user);
       toast.success('Address saved.');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function savePassword(event) {
+    event.preventDefault();
+    setError('');
+    setBusy('password');
+    try {
+      await api('/auth/password', { method: 'PUT', body: JSON.stringify(password) });
+      setPassword({ currentPassword: '', newPassword: '' });
+      toast.success('Password updated.');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -148,6 +164,47 @@ export default function Account() {
                 <Button type="submit" disabled={busy === 'profile'}>
                   {busy === 'profile' && <Loader2 className="h-4 w-4 animate-spin" />}
                   Save profile
+                </Button>
+              </div>
+            </form>
+          </section>
+
+          <section>
+            <div className="border-b border-line pb-3">
+              <h2 className="text-xl">Password</h2>
+            </div>
+            <form onSubmit={savePassword} className="mt-5 grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="label" htmlFor="current-password">
+                  Current password
+                </label>
+                <Input
+                  id="current-password"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  value={password.currentPassword}
+                  onChange={(event) => setPassword((current) => ({ ...current, currentPassword: event.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="new-password">
+                  New password
+                </label>
+                <Input
+                  id="new-password"
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={6}
+                  required
+                  value={password.newPassword}
+                  onChange={(event) => setPassword((current) => ({ ...current, newPassword: event.target.value }))}
+                />
+              </div>
+              <div>
+                <Button type="submit" disabled={busy === 'password'}>
+                  {busy === 'password' && <Loader2 className="h-4 w-4 animate-spin" />}
+                  Update password
                 </Button>
               </div>
             </form>

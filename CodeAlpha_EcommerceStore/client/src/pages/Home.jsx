@@ -108,7 +108,7 @@ export default function Home() {
               <span className="h-px w-8 bg-brand" />
               Autumn / Winter 2026
             </p>
-            <h1 className="mt-6 text-[clamp(3.4rem,8.4vw,6.8rem)] font-normal leading-[0.9] tracking-[-0.035em]">
+            <h1 className="mt-6 text-[clamp(3.2rem,7vw,6rem)] font-normal leading-[0.9] tracking-[-0.035em]">
               Made to
               <br />
               <span className="italic text-brand">be kept.</span>
@@ -132,17 +132,17 @@ export default function Home() {
 
             <dl className="mt-12 grid max-w-lg grid-cols-3 gap-6 border-t border-line pt-6">
               <div>
-                <dt className="text-[10px] uppercase tracking-[0.18em] text-muted">Pieces</dt>
+                <dt className="text-[13px] uppercase tracking-[0.16em] text-muted">Pieces</dt>
                 <dd className="mt-1.5 font-serif text-2xl">
                   {featured.data?.total ? `${featured.data.total}` : '20'}
                 </dd>
               </div>
               <div>
-                <dt className="text-[10px] uppercase tracking-[0.18em] text-muted">Workshops</dt>
+                <dt className="text-[13px] uppercase tracking-[0.16em] text-muted">Workshops</dt>
                 <dd className="mt-1.5 font-serif text-2xl">02</dd>
               </div>
               <div>
-                <dt className="text-[10px] uppercase tracking-[0.18em] text-muted">Repairs</dt>
+                <dt className="text-[13px] uppercase tracking-[0.16em] text-muted">Repairs</dt>
                 <dd className="mt-1.5 font-serif text-2xl">Lifetime</dd>
               </div>
             </dl>
@@ -151,16 +151,16 @@ export default function Home() {
           <div className="relative">
             <div className="min-h-[420px] overflow-hidden bg-paper-deep sm:min-h-[520px] lg:h-full lg:min-h-[620px]">
               <img
-                src="/products/hero-1.jpg"
-                alt="Atelier & Oak autumn collection"
-                className="h-full w-full object-cover"
+                src="/products/boots-1.jpg"
+                alt="Chestnut leather boots with a stitched welt and a commando sole"
+                className="h-full w-full object-cover object-[center_62%]"
               />
             </div>
             <Link
               to="/products/ridgeline-chelsea-boot"
               className="group absolute bottom-4 left-4 right-4 border border-line/80 bg-surface/95 p-4 backdrop-blur transition-colors hover:border-ink sm:bottom-6 sm:left-6 sm:right-auto sm:max-w-[310px]"
             >
-              <p className="text-[10px] uppercase tracking-[0.18em] text-brand">The signature</p>
+              <p className="text-[13px] uppercase tracking-[0.16em] text-brand">The signature</p>
               <p className="mt-1.5 font-serif text-xl leading-tight">Ridgeline Chelsea Boot</p>
               <p className="mt-1 text-xs text-muted">Goodyear-welted · from $248</p>
               <span className="mt-3 inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.14em]">
@@ -236,16 +236,16 @@ export default function Home() {
         <div className="grid lg:grid-cols-2">
           <div className="relative min-h-[380px] overflow-hidden bg-paper-deep lg:min-h-[660px]">
             <img
-              src="/products/hero-2.jpg"
-              alt="Leather being finished in the workshop"
+              src="/products/boots-2.jpg"
+              alt="A chestnut leather boot turned so the sole is visible"
               loading="lazy"
-              className="absolute inset-0 h-full w-full object-cover"
+              className="absolute inset-0 h-full w-full object-cover object-center"
             />
             <div className="absolute bottom-6 left-6 max-w-[250px] border border-line/70 bg-surface/92 p-4 backdrop-blur">
               <p className="font-serif text-[15px] leading-snug">
                 “A sole can be replaced. A shape, if you get it right, cannot.”
               </p>
-              <p className="mt-2 text-[10px] uppercase tracking-[0.18em] text-muted">
+              <p className="mt-2 text-[13px] uppercase tracking-[0.16em] text-muted">
                 Elias Ward · Pattern cutter
               </p>
             </div>

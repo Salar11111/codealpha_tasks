@@ -7,6 +7,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 const ProjectList = lazy(() => import('./pages/ProjectList'));
 const Board = lazy(() => import('./pages/Board'));
 const AuthForm = lazy(() => import('./pages/AuthForm'));
+const NotFound = lazy(() => import('./pages/NotFound'));
 
 export default function App() {
   return (
@@ -34,6 +35,7 @@ export default function App() {
                   </ProtectedRoute>
                 }
               />
+              <Route path="*" element={<NotFound />} />
             </Routes>
             </Suspense>
           </Layout>

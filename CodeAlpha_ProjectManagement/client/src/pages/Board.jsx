@@ -235,6 +235,7 @@ export default function Board() {
   const [draft, setDraft] = useState({ name: '', description: '' });
   const [editError, setEditError] = useState('');
   const [editBusy, setEditBusy] = useState(false);
+  const [undo, setUndo] = useState(null);
   const [editEntered, setEditEntered] = useState(false);
   const editDialogRef = useRef(null);
   const [liveComment, setLiveComment] = useState(null);
@@ -532,6 +533,7 @@ export default function Board() {
       if (overIndex >= 0) index = overIndex;
     }
     const previous = tasksRef.current;
+    const snapshot = { id: moving._id, column: moving.column, position: moving.position, title: moving.title };
     replaceTasks(applyMove(previous, moving._id, overColumn, index));
     setError('');
     try {
@@ -540,8 +542,24 @@ export default function Board() {
         body: JSON.stringify({ column: overColumn, position: index }),
       });
       replaceTasks(data.tasks);
+      if (snapshot.column !== overColumn || snapshot.position !== index) setUndo(snapshot);
     } catch (err) {
       replaceTasks(previous);
+      setError(err.message);
+    }
+  }
+
+  async function undoMove() {
+    if (!undo) return;
+    const snapshot = undo;
+    setUndo(null);
+    try {
+      const data = await api(`/projects/${id}/tasks/${snapshot.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ column: snapshot.column, position: snapshot.position }),
+      });
+      replaceTasks(data.tasks);
+    } catch (err) {
       setError(err.message);
     }
   }
@@ -610,6 +628,14 @@ export default function Board() {
           );
         })}
       </div>
+      {undo && (
+        <p className="undo-bar" role="status">
+          Moved “{undo.title}”.{' '}
+          <button type="button" className="text-btn" onClick={undoMove}>
+            Undo
+          </button>
+        </p>
+      )}
       <div className="filters">
         <label className="search">
           <Search size={16} aria-hidden="true" />

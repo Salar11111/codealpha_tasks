@@ -297,7 +297,7 @@ export default function ProductDetail() {
                         type="button"
                         onClick={() => chooseColor(entry.name)}
                         className={cn(
-                          'flex h-8 w-8 items-center justify-center rounded-full border transition-all',
+                          'flex h-11 w-11 items-center justify-center rounded-full border transition-all',
                           color === entry.name
                             ? 'border-ink ring-1 ring-ink ring-offset-2 ring-offset-paper'
                             : 'border-ink/15 hover:border-ink/50'
@@ -329,7 +329,7 @@ export default function ProductDetail() {
                         onClick={() => setSize(entry)}
                         disabled={!isAvailable}
                         className={cn(
-                          'relative flex h-10 items-center justify-center border text-[12px] transition-colors',
+                          'relative flex h-11 min-h-11 items-center justify-center border text-[13px] transition-colors',
                           size === entry
                             ? 'border-ink bg-ink text-paper'
                             : 'border-line bg-surface text-ink hover:border-ink',
@@ -510,6 +510,15 @@ export default function ProductDetail() {
                         <Stars value={review.rating} />
                       </div>
                       <p className="mt-3 text-[13.5px] leading-relaxed text-ink-soft">{review.text}</p>
+                      {user && String(review.user?._id || review.user) === String(user.id) && (
+                        <ReviewEditor
+                          review={review}
+                          onDone={() => {
+                            queryClient.invalidateQueries({ queryKey: ['reviews', product._id] });
+                            queryClient.invalidateQueries({ queryKey: ['product', slug] });
+                          }}
+                        />
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -608,6 +617,78 @@ function ReviewForm({ productId, onDone }) {
         {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
         Submit review
       </Button>
+    </form>
+  );
+}
+
+function ReviewEditor({ review, onDone }) {
+  const [open, setOpen] = useState(false);
+  const [rating, setRating] = useState(review.rating);
+  const [text, setText] = useState(review.text);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function save(event) {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      await api(`/reviews/${review._id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ rating, text }),
+      });
+      toast.success('Review updated.');
+      setOpen(false);
+      onDone?.();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    setBusy(true);
+    setError('');
+    try {
+      await api(`/reviews/${review._id}`, { method: 'DELETE' });
+      toast.success('Review removed.');
+      onDone?.();
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  }
+
+  if (!open) {
+    return (
+      <div className="mt-3 flex gap-3">
+        <button type="button" className="text-[11px] uppercase tracking-[0.14em] text-muted hover:text-ink" onClick={() => setOpen(true)}>
+          Edit
+        </button>
+        <button type="button" className="text-[11px] uppercase tracking-[0.14em] text-muted hover:text-brand" onClick={remove} disabled={busy}>
+          Delete
+        </button>
+        {error && <span className="text-xs text-brand">{error}</span>}
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={save} className="mt-3">
+      <div className="flex items-center gap-1">
+        {[1, 2, 3, 4, 5].map((value) => (
+          <button key={value} type="button" onClick={() => setRating(value)} aria-label={`${value} stars`}>
+            <Star className={cn('h-4 w-4', value <= rating ? 'fill-ink text-ink' : 'text-line')} />
+          </button>
+        ))}
+      </div>
+      <textarea value={text} onChange={(event) => setText(event.target.value)} rows={3} maxLength={400} required className="field-area mt-2 resize-none" />
+      {error && <p className="mt-2 text-xs text-brand">{error}</p>}
+      <div className="mt-2 flex gap-2">
+        <Button type="submit" size="sm" disabled={busy || !text.trim()}>Save</Button>
+        <Button type="button" size="sm" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+      </div>
     </form>
   );
 }

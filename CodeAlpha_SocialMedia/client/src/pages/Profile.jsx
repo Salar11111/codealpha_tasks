@@ -1,4 +1,5 @@
 import { Link, useParams } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
 import Avatar from '../components/Avatar';
@@ -8,6 +9,7 @@ import { User } from 'lucide-react';
 
 export default function Profile() {
   const { username } = useParams();
+  const { user } = useAuth();
   const queryClient = useQueryClient();
   const { data, error, isLoading } = useQuery({
     queryKey: ['profile', username],
@@ -59,6 +61,10 @@ export default function Profile() {
             {profile.isSelf ? (
               <Link to="/settings" className="btn btn-small">
                 Edit profile
+              </Link>
+            ) : !user ? (
+              <Link to="/login" className="btn btn-small">
+                Sign in to follow
               </Link>
             ) : (
               <button

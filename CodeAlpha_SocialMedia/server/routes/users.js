@@ -2,13 +2,17 @@ import { Router } from 'express';
 import User from '../models/User.js';
 import Post from '../models/Post.js';
 import Follow from '../models/Follow.js';
-import { protect } from '../middleware/auth.js';
+import { optionalAuth, protect } from '../middleware/auth.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { presentPosts } from './posts.js';
 import { notifySocial } from '../utils/notify.js';
 
 const router = Router();
-router.use(protect);
+
+router.use((req, res, next) => {
+  const publicProfile = req.method === 'GET' && req.path !== '/search';
+  return publicProfile ? optionalAuth(req, res, next) : protect(req, res, next);
+});
 
 router.get(
   '/search',
@@ -97,10 +101,11 @@ router.get(
   asyncHandler(async (req, res) => {
     const user = await User.findOne({ username: req.params.username.toLowerCase() }).select('-password');
     if (!user) return res.status(404).json({ message: 'Profile not found' });
+    const viewerId = req.user?._id;
     const [followers, following, isFollowing, posts] = await Promise.all([
       Follow.countDocuments({ following: user._id }),
       Follow.countDocuments({ follower: user._id }),
-      Follow.exists({ follower: req.user._id, following: user._id }),
+      viewerId ? Follow.exists({ follower: viewerId, following: user._id }) : null,
       Post.find({ author: user._id }).sort({ createdAt: -1 }).populate('author', 'name username'),
     ]);
     res.json({
@@ -111,10 +116,10 @@ router.get(
         bio: user.bio,
         followers,
         following,
-        isSelf: user._id.toString() === req.user._id.toString(),
+        isSelf: Boolean(viewerId && user._id.toString() === viewerId.toString()),
         isFollowing: Boolean(isFollowing),
       },
-      posts: await presentPosts(posts, req.user._id),
+      posts: await presentPosts(posts, viewerId),
     });
   })
 );

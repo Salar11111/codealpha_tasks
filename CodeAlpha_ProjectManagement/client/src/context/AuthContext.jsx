@@ -47,6 +47,9 @@ export function AuthProvider({ children }) {
         setUser(data.user);
         return data.user;
       },
+      async changePassword(currentPassword, newPassword) {
+        await api('/auth/password', { method: 'PUT', body: JSON.stringify({ currentPassword, newPassword }) });
+      },
       async logout() {
         await api('/auth/logout', { method: 'POST' }).catch(() => {});
         clearSession();

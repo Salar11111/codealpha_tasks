@@ -63,4 +63,44 @@ router.post(
   })
 );
 
+router.patch(
+  '/:id',
+  protect,
+  asyncHandler(async (req, res) => {
+    const review = await Review.findById(req.params.id);
+    if (!review) return res.status(404).json({ message: 'Review not found' });
+    if (review.user.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ message: 'You can only edit your own review' });
+    }
+    const rating = Number(req.body.rating);
+    const text = String(req.body.text || '').trim();
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+      return res.status(400).json({ message: 'Choose a rating from 1 to 5' });
+    }
+    if (!text) return res.status(400).json({ message: 'Write a short review' });
+    review.rating = rating;
+    review.text = text;
+    await review.save();
+    await refreshProductRating(review.product);
+    await review.populate('user', 'name');
+    res.json({ review });
+  })
+);
+
+router.delete(
+  '/:id',
+  protect,
+  asyncHandler(async (req, res) => {
+    const review = await Review.findById(req.params.id);
+    if (!review) return res.status(404).json({ message: 'Review not found' });
+    if (review.user.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ message: 'You can only delete your own review' });
+    }
+    const productId = review.product;
+    await review.deleteOne();
+    await refreshProductRating(productId);
+    res.json({ ok: true });
+  })
+);
+
 export default router;
