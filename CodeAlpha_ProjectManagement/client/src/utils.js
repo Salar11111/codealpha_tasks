@@ -12,7 +12,7 @@ export const PRIORITIES = [
   { id: 'urgent', label: 'Urgent' },
 ];
 
-const AVATAR_COLORS = ['#d9e2ec', '#dce8e1', '#e6e0f0', '#f0e6d8', '#d9e7e4', '#e7e0dc'];
+const AVATAR_COLORS = ['#b45309', '#c2410c', '#0f6e8c', '#15803d', '#9a3412', '#9f1239'];
 const LABEL_COLORS = ['#4bce97', '#f5cd47', '#fea362', '#f87168', '#9f8fef', '#579dff', '#94c748', '#e774bb'];
 
 function hash(value) {

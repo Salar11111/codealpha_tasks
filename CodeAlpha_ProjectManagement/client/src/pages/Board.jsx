@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { DndContext, PointerSensor, closestCorners, useDroppable, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { LayoutGrid, List, Plus, Search, X } from 'lucide-react';
+import { LayoutGrid, List, Plus, Search, SlidersHorizontal, X } from 'lucide-react';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
@@ -12,7 +12,7 @@ import { useWorkspace } from '../components/Layout';
 import TaskDialog from '../components/TaskDialog';
 import { AvatarStack, ChecklistMark, CommentCount, DueMark, PriorityMark } from '../components/Avatar';
 import Avatar from '../components/Avatar';
-import { COLUMNS, PRIORITIES, applyMove, dateInputValue, dueState, filterTasks, labelColor } from '../utils';
+import { COLUMNS, PRIORITIES, applyMove, dateInputValue, dueState, filterTasks, labelColor, when } from '../utils';
 
 function AddCard({ onCreate }) {
   const [open, setOpen] = useState(false);
@@ -103,7 +103,10 @@ function TaskCard({ task, onOpen, skipOpenRef }) {
         {labels.length > 0 && (
           <span className="card-labels" aria-label={`Labels: ${labels.join(', ')}`}>
             {labels.map((label) => (
-              <span key={label} className="label-bar" style={{ background: labelColor(label) }} title={label} />
+              <span key={label} className="label-chip">
+                <i style={{ background: labelColor(label) }} aria-hidden="true" />
+                {label}
+              </span>
             ))}
           </span>
         )}
@@ -129,7 +132,7 @@ function Column({ column, tasks, onOpen, skipOpenRef, onCreate, filtering, colum
   return (
     <section
       ref={setNodeRef}
-      className={isOver ? 'column over' : 'column'}
+      className={isOver ? `column column-${column.id} over` : `column column-${column.id}`}
       style={{ '--col-i': columnIndex }}
     >
       <header className="column-head">
@@ -236,6 +239,9 @@ export default function Board() {
   const [editError, setEditError] = useState('');
   const [editBusy, setEditBusy] = useState(false);
   const [undo, setUndo] = useState(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [activityOpen, setActivityOpen] = useState(false);
+  const activityRef = useRef(null);
   const [editEntered, setEditEntered] = useState(false);
   const editDialogRef = useRef(null);
   const [liveComment, setLiveComment] = useState(null);
@@ -243,6 +249,22 @@ export default function Board() {
   const skipOpen = useRef(false);
   const seenComments = useRef(new Set());
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+
+  useEffect(() => {
+    if (!activityOpen) return undefined;
+    function onDoc(event) {
+      if (!activityRef.current?.contains(event.target)) setActivityOpen(false);
+    }
+    function onKey(event) {
+      if (event.key === 'Escape') setActivityOpen(false);
+    }
+    document.addEventListener('mousedown', onDoc);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDoc);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [activityOpen]);
 
   const { data: boardData, isLoading: boardLoading, error: boardError } = useQuery({
     queryKey: ['project', id],
@@ -275,6 +297,8 @@ export default function Board() {
   };
   const view = params.get('view') === 'list' ? 'list' : 'board';
   const filtering = Boolean(filters.q || filters.assignee || filters.priority || filters.due || filters.label);
+  const activeFilterCount = [filters.assignee, filters.priority, filters.due, filters.label].filter(Boolean).length;
+  const showFilterFields = filtersOpen || activeFilterCount > 0;
   const filtered = filterTasks(tasks, filters, user?.id);
   const requestedId = params.get('task');
   const active = tasks.find((task) => String(task._id) === requestedId) || null;
@@ -573,7 +597,7 @@ export default function Board() {
   });
 
   return (
-    <section className="page">
+    <section className="page board-page">
       <div className="page-head">
         <div>
           <div className="title-row">
@@ -590,17 +614,34 @@ export default function Board() {
                 {project.archived ? 'Restore' : 'Archive'}
               </button>
             )}
+            <div className="activity-wrap" ref={activityRef}>
+              <button
+                type="button"
+                className="text-btn"
+                aria-expanded={activityOpen}
+                onClick={() => setActivityOpen((value) => !value)}
+              >
+                Activity{activities.length > 0 ? ` · ${activities.length}` : ''}
+              </button>
+              {activityOpen && (
+                <div className="activity-panel" role="region" aria-label="Recent activity">
+                  {activities.length === 0 ? (
+                    <p className="muted">No activity yet.</p>
+                  ) : (
+                    <ul className="activity-list">
+                      {activities.slice(0, 12).map((item) => (
+                        <li key={item._id}>
+                          <span>{item.message}</span>
+                          <small className="muted">{when(item.createdAt)}</small>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
           <p className="muted lede">{project.description || 'No description yet.'}</p>
-          {activities.length > 0 && (
-            <ul className="activity-trail" aria-label="Recent activity">
-              {activities.slice(0, 6).map((item, index) => (
-                <li key={item._id} style={{ '--i': index }}>
-                  {item.message}
-                </li>
-              ))}
-            </ul>
-          )}
         </div>
         <form className="invite" onSubmit={invite}>
           <input
@@ -616,18 +657,6 @@ export default function Board() {
           </button>
         </form>
       </div>
-      <div className="member-row">
-        {project.members.map((member) => {
-          const isOwner = String(member._id) === ownerId;
-          return (
-            <span key={member._id} className="member">
-              <Avatar name={member.name} size="sm" />
-              {member.name}
-              {isOwner && <em>Owner</em>}
-            </span>
-          );
-        })}
-      </div>
       {undo && (
         <p className="undo-bar" role="status">
           Moved “{undo.title}”.{' '}
@@ -637,6 +666,18 @@ export default function Board() {
         </p>
       )}
       <div className="filters">
+        <div className="member-row">
+          {project.members.map((member) => {
+            const isOwner = String(member._id) === ownerId;
+            return (
+              <span key={member._id} className="member">
+                <Avatar name={member.name} size="sm" />
+                {member.name}
+                {isOwner && <em>Owner</em>}
+              </span>
+            );
+          })}
+        </div>
         <label className="search">
           <Search size={16} aria-hidden="true" />
           <input
@@ -647,37 +688,15 @@ export default function Board() {
             aria-label="Search cards"
           />
         </label>
-        <select aria-label="Filter by person" value={filters.assignee} onChange={(event) => setFilter('assignee', event.target.value)}>
-          <option value="">Anyone</option>
-          <option value="me">Me</option>
-          {project.members.map((member) => (
-            <option key={member._id} value={member._id}>
-              {member.name}
-            </option>
-          ))}
-        </select>
-        <select aria-label="Filter by priority" value={filters.priority} onChange={(event) => setFilter('priority', event.target.value)}>
-          <option value="">Any priority</option>
-          {PRIORITIES.map((priority) => (
-            <option key={priority.id} value={priority.id}>
-              {priority.label}
-            </option>
-          ))}
-        </select>
-        <select aria-label="Filter by due date" value={filters.due} onChange={(event) => setFilter('due', event.target.value)}>
-          <option value="">Any due date</option>
-          <option value="overdue">Overdue</option>
-          <option value="week">Next 7 days</option>
-          <option value="none">No date</option>
-        </select>
-        <select aria-label="Filter by label" value={filters.label} onChange={(event) => setFilter('label', event.target.value)}>
-          <option value="">Any label</option>
-          {labelOptions.map((label) => (
-            <option key={label} value={label}>
-              {label}
-            </option>
-          ))}
-        </select>
+        <button
+          type="button"
+          className="filter-toggle"
+          aria-expanded={showFilterFields}
+          onClick={() => setFiltersOpen((value) => !value)}
+        >
+          <SlidersHorizontal size={16} aria-hidden="true" />
+          Filters{activeFilterCount > 0 ? ` · ${activeFilterCount}` : ''}
+        </button>
         {filtering && (
           <button type="button" className="text-btn" onClick={clearFilters}>
             Clear
@@ -693,7 +712,41 @@ export default function Board() {
           </button>
         </div>
       </div>
-      {view === 'board' && <p className="hint">Drag cards between lists. Click a card for details.</p>}
+      {showFilterFields && (
+        <div className="filter-fields">
+          <select aria-label="Filter by person" value={filters.assignee} onChange={(event) => setFilter('assignee', event.target.value)}>
+            <option value="">Anyone</option>
+            <option value="me">Me</option>
+            {project.members.map((member) => (
+              <option key={member._id} value={member._id}>
+                {member.name}
+              </option>
+            ))}
+          </select>
+          <select aria-label="Filter by priority" value={filters.priority} onChange={(event) => setFilter('priority', event.target.value)}>
+            <option value="">Any priority</option>
+            {PRIORITIES.map((priority) => (
+              <option key={priority.id} value={priority.id}>
+                {priority.label}
+              </option>
+            ))}
+          </select>
+          <select aria-label="Filter by due date" value={filters.due} onChange={(event) => setFilter('due', event.target.value)}>
+            <option value="">Any due date</option>
+            <option value="overdue">Overdue</option>
+            <option value="week">Next 7 days</option>
+            <option value="none">No date</option>
+          </select>
+          <select aria-label="Filter by label" value={filters.label} onChange={(event) => setFilter('label', event.target.value)}>
+            <option value="">Any label</option>
+            {labelOptions.map((label) => (
+              <option key={label} value={label}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       {error && <p className="error" aria-live="polite">{error}</p>}
       {view === 'board' ? (
         <DndContext

@@ -2,9 +2,9 @@
 
 Keel is a small project board for the CodeAlpha full-stack internship. Members share a project, move task cards across To do, In progress, and Done, assign work, and comment on a card. Socket.io pushes board changes and in-app notifications to the people involved.
 
-The board keeps an activity list for moves, new cards, comments, and archive changes. Each card can hold a checklist. The owner can archive a finished project. Due-date and assignee filters are on the board.
+Activity for moves, new cards, comments, and archive changes opens from the Activity button, so the columns stay at the top of the page. Each card can hold a checklist and named labels. The owner can archive a finished project. Search stays on the board; person, priority, due-date, and label filters open from Filters.
 
-The UI uses a slate/brass workshop look (Source Serif brand + IBM Plex Sans), staggered board columns, a smoother task drawer, and a mobile sidebar drawer.
+The UI is a warm amber board: a brown sidebar, gold actions, and a tinted column for To do, In progress, and Done. Type is Source Serif 4 for the name and IBM Plex Sans for the interface. The sidebar becomes a drawer on a phone.
 
 ## Screenshots
 
@@ -18,8 +18,8 @@ The UI uses a slate/brass workshop look (Source Serif brand + IBM Plex Sans), st
 | Invite members | Board invite box, `POST /api/projects/:id/members` |
 | Assign tasks | Card dialog checkboxes, `PATCH /api/projects/:id/tasks/:taskId` |
 | Comment within tasks | Card dialog, `POST /api/projects/:id/tasks/:taskId/comments` |
-| Auth | `/login`, `/register`, JWT bearer token |
-| Project boards and task cards | `/projects/:id`, drag a card by its handle |
+| Auth | `/login`, `/register`, session cookie |
+| Project boards and task cards | `/projects/:id`, drag a card between lists |
 | Users, projects, tasks, comments | MongoDB database `codealpha_projects` |
 | Notifications | Bell menu, written when you are invited, assigned, or mentioned by a comment |
 | Real-time updates | Socket.io rooms `project:<id>` and `user:<id>` |
@@ -70,6 +70,7 @@ Open the same board in a second browser (or a private window) as Avery to see a 
 
 - `POST /api/auth/register` `{ name, email, password }`
 - `POST /api/auth/login` `{ email, password }`
+- `PUT /api/auth/password` `{ currentPassword, newPassword }`
 - `GET /api/auth/me`
 - `GET /api/projects`
 - `POST /api/projects` `{ name, description }`

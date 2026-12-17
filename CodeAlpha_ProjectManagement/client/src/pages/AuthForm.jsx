@@ -40,15 +40,20 @@ export default function AuthForm({ mode }) {
   const {
     register: field,
     handleSubmit,
+    setError,
     formState: { errors, isSubmitting },
   } = useForm({ resolver: zodResolver(schema), defaultValues: { name: '', email: '', password: '' } });
 
   if (user) return <Navigate to="/" replace />;
 
   async function onSubmit(values) {
-    if (isLogin) await login(values.email, values.password);
-    else await register(values.name, values.email, values.password);
-    navigate('/');
+    try {
+      if (isLogin) await login(values.email, values.password);
+      else await register(values.name, values.email, values.password);
+      navigate('/');
+    } catch (err) {
+      setError('root', { message: err.message || 'Something went wrong. Try again.' });
+    }
   }
 
   return (
