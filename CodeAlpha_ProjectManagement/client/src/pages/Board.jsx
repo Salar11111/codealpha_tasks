@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { DndContext, PointerSensor, closestCorners, useDroppable, useSensor, useSensors } from '@dnd-kit/core';
-import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { DndContext, DragOverlay, PointerSensor, closestCorners, useDroppable, useSensor, useSensors } from '@dnd-kit/core';
+import { SortableContext, defaultAnimateLayoutChanges, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { LayoutGrid, List, Plus, Search, SlidersHorizontal, X } from 'lucide-react';
 import { api } from '../api/client';
@@ -13,6 +13,13 @@ import TaskDialog from '../components/TaskDialog';
 import { AvatarStack, ChecklistMark, CommentCount, DueMark, PriorityMark } from '../components/Avatar';
 import Avatar from '../components/Avatar';
 import { COLUMNS, PRIORITIES, applyMove, dateInputValue, dueState, filterTasks, labelColor, when } from '../utils';
+
+function activityText(message = '') {
+  return COLUMNS.reduce(
+    (text, column) => text.replace(new RegExp(` to ${column.id}$`), ` to ${column.label}`),
+    message
+  );
+}
 
 function AddCard({ onCreate }) {
   const [open, setOpen] = useState(false);
@@ -81,9 +88,13 @@ function AddCard({ onCreate }) {
   );
 }
 
-function TaskCard({ task, onOpen, skipOpenRef }) {
-  const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: String(task._id) });
-  const style = { transform: CSS.Transform.toString(transform), transition };
+const MOVE_EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
+
+function animateLayoutChanges(args) {
+  return defaultAnimateLayoutChanges({ ...args, wasDragging: true });
+}
+
+function CardFace({ task }) {
   const labels = task.labels || [];
   const hasFoot =
     task.priority && task.priority !== 'none'
@@ -91,7 +102,53 @@ function TaskCard({ task, onOpen, skipOpenRef }) {
       : Boolean(task.dueDate || task.commentCount || (task.checklist || []).length || (task.assignees || []).length);
 
   return (
-    <article ref={setNodeRef} style={style} className={isDragging ? 'card dragging' : 'card'} {...listeners}>
+    <>
+      {labels.length > 0 && (
+        <span className="card-labels" aria-label={`Labels: ${labels.join(', ')}`}>
+          {labels.map((label) => (
+            <span key={label} className="label-chip">
+              <i style={{ background: labelColor(label) }} aria-hidden="true" />
+              {label}
+            </span>
+          ))}
+        </span>
+      )}
+      <h3>{task.title}</h3>
+      {hasFoot && (
+        <span className="card-foot">
+          <span className="card-meta">
+            <PriorityMark priority={task.priority} />
+            <DueMark value={task.dueDate} column={task.column} />
+            <ChecklistMark checklist={task.checklist} />
+            <CommentCount count={task.commentCount} />
+          </span>
+          <AvatarStack people={task.assignees || []} />
+        </span>
+      )}
+    </>
+  );
+}
+
+function TaskCard({ task, onOpen, skipOpenRef }) {
+  const { attributes, listeners, setNodeRef, transform, isDragging } = useSortable({
+    id: String(task._id),
+    animateLayoutChanges,
+  });
+  const style = {
+    transform: CSS.Translate.toString(transform),
+    transition: isDragging ? 'none' : `transform 180ms ${MOVE_EASE}`,
+  };
+
+  return (
+    <article
+      ref={setNodeRef}
+      style={style}
+      className={isDragging ? 'card dragging' : 'card'}
+      {...listeners}
+      {...attributes}
+      role="group"
+      tabIndex={-1}
+    >
       <button
         type="button"
         className="card-open"
@@ -100,28 +157,7 @@ function TaskCard({ task, onOpen, skipOpenRef }) {
           onOpen(task);
         }}
       >
-        {labels.length > 0 && (
-          <span className="card-labels" aria-label={`Labels: ${labels.join(', ')}`}>
-            {labels.map((label) => (
-              <span key={label} className="label-chip">
-                <i style={{ background: labelColor(label) }} aria-hidden="true" />
-                {label}
-              </span>
-            ))}
-          </span>
-        )}
-        <h3>{task.title}</h3>
-        {hasFoot && (
-          <span className="card-foot">
-            <span className="card-meta">
-              <PriorityMark priority={task.priority} />
-              <DueMark value={task.dueDate} column={task.column} />
-              <ChecklistMark checklist={task.checklist} />
-              <CommentCount count={task.commentCount} />
-            </span>
-            <AvatarStack people={task.assignees || []} />
-          </span>
-        )}
+        <CardFace task={task} />
       </button>
     </article>
   );
@@ -247,6 +283,7 @@ export default function Board() {
   const [liveComment, setLiveComment] = useState(null);
   const tasksRef = useRef([]);
   const skipOpen = useRef(false);
+  const [dragId, setDragId] = useState(null);
   const seenComments = useRef(new Set());
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
@@ -284,8 +321,11 @@ export default function Board() {
   }, [tasks]);
 
   const replaceTasks = useCallback((next) => {
+    if (!Array.isArray(next)) return;
     tasksRef.current = next;
     queryClient.setQueryData(['project', id], (current) => (current ? { ...current, tasks: next } : current));
+    queryClient.invalidateQueries({ queryKey: ['projects'] });
+    queryClient.invalidateQueries({ queryKey: ['workspace-tasks'] });
   }, [id, queryClient]);
 
   const filters = {
@@ -450,7 +490,7 @@ export default function Board() {
     if (commentId) seenComments.current.add(String(commentId));
     setLiveComment(payload);
     if (!payload?.taskId) return;
-    const next = tasks.map((task) =>
+    const next = tasksRef.current.map((task) =>
       String(task._id) === String(payload.taskId) ? { ...task, commentCount: (task.commentCount || 0) + 1 } : task
     );
     replaceTasks(next);
@@ -464,6 +504,7 @@ export default function Board() {
         body: JSON.stringify({ archived: !project.archived }),
       });
       await queryClient.invalidateQueries({ queryKey: ['project', id] });
+      await queryClient.invalidateQueries({ queryKey: ['projects'] });
       refreshProjects();
     } catch (err) {
       setError(err.message);
@@ -477,6 +518,7 @@ export default function Board() {
       const data = await api(`/projects/${id}/members`, { method: 'POST', body: JSON.stringify({ email }) });
       queryClient.setQueryData(['project', id], (current) => (current ? { ...current, project: data.project } : current));
       setEmail('');
+      await queryClient.invalidateQueries({ queryKey: ['projects'] });
       refreshProjects();
     } catch (err) {
       setError(err.message);
@@ -528,6 +570,7 @@ export default function Board() {
       const data = await api(`/projects/${id}`, { method: 'PATCH', body: JSON.stringify(draft) });
       queryClient.setQueryData(['project', id], (current) => (current ? { ...current, project: data.project } : current));
       setTitle(data.project.name);
+      await queryClient.invalidateQueries({ queryKey: ['projects'] });
       refreshProjects();
       setEditing(false);
     } catch (err) {
@@ -538,6 +581,7 @@ export default function Board() {
   }
 
   async function onDragEnd(event) {
+    setDragId(null);
     window.setTimeout(() => {
       skipOpen.current = false;
     }, 0);
@@ -625,16 +669,36 @@ export default function Board() {
               </button>
               {activityOpen && (
                 <div className="activity-panel" role="region" aria-label="Recent activity">
+                  <header>
+                    <span>Recent activity</span>
+                    <span>{activities.length}</span>
+                  </header>
                   {activities.length === 0 ? (
-                    <p className="muted">No activity yet.</p>
+                    <p className="activity-empty muted">No activity yet.</p>
                   ) : (
                     <ul className="activity-list">
-                      {activities.slice(0, 12).map((item) => (
-                        <li key={item._id}>
-                          <span>{item.message}</span>
-                          <small className="muted">{when(item.createdAt)}</small>
-                        </li>
-                      ))}
+                      {activities.map((item) => {
+                        const name = item.actor?.name || '';
+                        const text = activityText(item.message);
+                        const named = name && text.startsWith(`${name} `);
+                        return (
+                          <li key={item._id} className="activity-item">
+                            <Avatar name={name || 'Member'} size="sm" />
+                            <div>
+                              <p>
+                                {named ? (
+                                  <>
+                                    <strong>{name}</strong> {text.slice(name.length + 1)}
+                                  </>
+                                ) : (
+                                  text
+                                )}
+                              </p>
+                              <time dateTime={item.createdAt}>{when(item.createdAt)}</time>
+                            </div>
+                          </li>
+                        );
+                      })}
                     </ul>
                   )}
                 </div>
@@ -678,38 +742,40 @@ export default function Board() {
             );
           })}
         </div>
-        <label className="search">
-          <Search size={16} aria-hidden="true" />
-          <input
-            type="search"
-            value={filters.q}
-            onChange={(event) => setFilter('q', event.target.value)}
-            placeholder="Search cards"
-            aria-label="Search cards"
-          />
-        </label>
-        <button
-          type="button"
-          className="filter-toggle"
-          aria-expanded={showFilterFields}
-          onClick={() => setFiltersOpen((value) => !value)}
-        >
-          <SlidersHorizontal size={16} aria-hidden="true" />
-          Filters{activeFilterCount > 0 ? ` · ${activeFilterCount}` : ''}
-        </button>
-        {filtering && (
-          <button type="button" className="text-btn" onClick={clearFilters}>
-            Clear
+        <div className="filter-tools">
+          <label className="search">
+            <Search size={16} aria-hidden="true" />
+            <input
+              type="search"
+              value={filters.q}
+              onChange={(event) => setFilter('q', event.target.value)}
+              placeholder="Search cards"
+              aria-label="Search cards"
+            />
+          </label>
+          <button
+            type="button"
+            className="filter-toggle"
+            aria-expanded={showFilterFields}
+            onClick={() => setFiltersOpen((value) => !value)}
+          >
+            <SlidersHorizontal size={16} aria-hidden="true" />
+            Filters{activeFilterCount > 0 ? ` · ${activeFilterCount}` : ''}
           </button>
-        )}
-        {filtering && <span className="muted filter-meta">{filtered.length} shown</span>}
-        <div className="view-toggle">
-          <button type="button" aria-pressed={view === 'board'} onClick={() => setView('board')}>
-            <LayoutGrid size={16} aria-hidden="true" /> Board
-          </button>
-          <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}>
-            <List size={16} aria-hidden="true" /> List
-          </button>
+          {filtering && (
+            <button type="button" className="text-btn" onClick={clearFilters}>
+              Clear
+            </button>
+          )}
+          {filtering && <span className="muted filter-meta">{filtered.length} shown</span>}
+          <div className="view-toggle" role="group" aria-label="Board layout">
+            <button type="button" aria-pressed={view === 'board'} onClick={() => setView('board')}>
+              <LayoutGrid size={16} aria-hidden="true" /> Board
+            </button>
+            <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}>
+              <List size={16} aria-hidden="true" /> List
+            </button>
+          </div>
         </div>
       </div>
       {showFilterFields && (
@@ -752,11 +818,13 @@ export default function Board() {
         <DndContext
           sensors={sensors}
           collisionDetection={closestCorners}
-          onDragStart={() => {
+          onDragStart={(event) => {
             skipOpen.current = true;
+            setDragId(String(event.active.id));
           }}
           onDragCancel={() => {
             skipOpen.current = false;
+            setDragId(null);
           }}
           onDragEnd={onDragEnd}
         >
@@ -774,6 +842,25 @@ export default function Board() {
               />
             ))}
           </div>
+          <DragOverlay
+            dropAnimation={
+              window.matchMedia('(prefers-reduced-motion: reduce)').matches
+                ? null
+                : { duration: 180, easing: MOVE_EASE }
+            }
+          >
+            {(() => {
+              const dragging = tasks.find((task) => String(task._id) === dragId);
+              if (!dragging) return null;
+              return (
+                <article className="card card-overlay">
+                  <div className="card-open">
+                    <CardFace task={dragging} />
+                  </div>
+                </article>
+              );
+            })()}
+          </DragOverlay>
         </DndContext>
       ) : (
         <div className="list-wrap">
@@ -804,26 +891,33 @@ export default function Board() {
       {editing && (
         <div className={`dialog-back${editEntered ? ' open' : ''}`} onMouseDown={() => setEditing(false)}>
           <div ref={editDialogRef} className="dialog" role="dialog" aria-modal="true" aria-labelledby="edit-project-title" onMouseDown={(event) => event.stopPropagation()}>
-            <h2 id="edit-project-title">Edit project</h2>
-            <form onSubmit={saveDetails}>
+            <button type="button" className="dialog-close icon-btn" aria-label="Close" onClick={() => setEditing(false)}>
+              <X size={18} />
+            </button>
+            <header className="dialog-head">
+              <h2 id="edit-project-title">Edit project</h2>
+              <p>The name and description show on the board and in the project list.</p>
+            </header>
+            <form className="dialog-form" onSubmit={saveDetails}>
               <label>
                 Name
-                <input value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} required />
+                <input value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} required autoFocus />
               </label>
               <label>
                 Description
                 <textarea
                   value={draft.description}
                   onChange={(event) => setDraft((current) => ({ ...current, description: event.target.value }))}
+                  placeholder="What this project is for"
                 />
               </label>
               {editError && <p className="error" aria-live="polite">{editError}</p>}
-              <div className="row">
+              <div className="dialog-actions">
+                <button className="btn-small" type="button" onClick={() => setEditing(false)}>
+                  Cancel
+                </button>
                 <button className="btn" type="submit" disabled={editBusy}>
                   {editBusy ? 'Saving…' : 'Save'}
-                </button>
-                <button className="text-btn" type="button" onClick={() => setEditing(false)}>
-                  Cancel
                 </button>
               </div>
             </form>

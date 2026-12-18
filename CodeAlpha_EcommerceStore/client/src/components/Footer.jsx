@@ -103,7 +103,7 @@ export default function Footer() {
 
           <div className="flex flex-col gap-3 border-t border-paper/15 py-6 text-[11px] text-paper/45 sm:flex-row sm:items-center sm:justify-between">
             <p>© 2026 Atelier &amp; Oak. A CodeAlpha full-stack demo — no payment is taken.</p>
-            <p className="uppercase tracking-[0.18em]">Visa · Mastercard · Amex · Apple Pay</p>
+            <p className="uppercase tracking-[0.18em]">Demo checkout · no card charged</p>
           </div>
         </div>
       </div>

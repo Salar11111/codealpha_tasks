@@ -38,8 +38,8 @@ Open <http://SERVER_IP:5173>, `:5174`, and `:5175` to confirm the stack works.
 
 Before exposing it publicly:
 
-- Edit the `environment` blocks in `docker-compose.yml`:
-  - replace every `JWT_SECRET` placeholder;
+- Copy `.env.example` to `.env` and set `ECOMMERCE_JWT_SECRET`, `SOCIAL_JWT_SECRET`, and `PROJECTS_JWT_SECRET`. Each value must be at least 32 characters and different from the others. Compose injects them, so the compose file itself stays untouched. The defaults in `docker-compose.yml` are local-only.
+- Edit the `environment` blocks in `docker-compose.yml` only for public origins:
   - set each `CLIENT_URL` to its public origin;
   - keep `NODE_ENV: production`.
 - Stop publishing the database and APIs. The nginx containers reach them over the Compose network, so remove the `ports` blocks from `mongo`, `*-api` (or bind them to `127.0.0.1`).

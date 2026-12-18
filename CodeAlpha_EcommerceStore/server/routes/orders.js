@@ -189,7 +189,7 @@ router.post(
             total: totals.total,
             shippingAddress: address,
             status: 'paid',
-            paymentRef: `mock_pi_${randomUUID().replace(/-/g, '').slice(0, 20)}`,
+            paymentRef: `demo_${randomUUID().replace(/-/g, '').slice(0, 20)}`,
             paidAt: new Date(),
           },
         ],

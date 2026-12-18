@@ -1,14 +1,14 @@
-# CodeAlpha Project Management
+# Keith — project workspace
 
-Keel is a small project board for the CodeAlpha full-stack internship. Members share a project, move task cards across To do, In progress, and Done, assign work, and comment on a card. Socket.io pushes board changes and in-app notifications to the people involved.
+Keith is the project workspace in this repo. The shell follows the same jobs as a task manager: a dashboard, project cards, a kanban board, team load, and a due-date roadmap. The palette is indigo, and the type is Plus Jakarta Sans.
 
-Activity for moves, new cards, comments, and archive changes opens from the Activity button, so the columns stay at the top of the page. Each card can hold a checklist and named labels. The owner can archive a finished project. Search stays on the board; person, priority, due-date, and label filters open from Filters.
+Members share a project, move task cards across To do, In progress, and Done, assign work, and comment on a card. Socket.io pushes board changes and in-app notifications to the people involved.
 
-The UI is a warm amber board: a brown sidebar, gold actions, and a tinted column for To do, In progress, and Done. Type is Source Serif 4 for the name and IBM Plex Sans for the interface. The sidebar becomes a drawer on a phone.
+Activity for moves, new cards, comments, and archive changes opens from the Activity button. Each card can hold a checklist and named labels. The owner can archive a finished project. Search in the header filters the board, and person, priority, due-date, and label filters open from Filters.
 
 ## Screenshots
 
-![Keel Website launch board with filters and columns](docs/board.png)
+![Keith board](docs/board.png)
 
 ## Task checklist
 
@@ -59,10 +59,11 @@ Open http://localhost:5175
 
 ## Demo accounts
 
-Password for both is `password123`.
+Password for all three is `password123`.
 
 - `demo@codealpha.dev` owns the seeded “Website launch” board
 - `avery@codealpha.dev` is already a member
+- `mina@codealpha.dev` is an optional third member
 
 Open the same board in a second browser (or a private window) as Avery to see a dragged card and a new comment arrive without refreshing. Assigning Avery, inviting someone, or commenting also creates a bell notification.
 

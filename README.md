@@ -25,13 +25,13 @@ The interesting parts are the shared conventions. Every API uses JWT auth, bcryp
 
 | App | What it does | Local address | API |
 | --- | --- | --- | --- |
-| [Northline shop](CodeAlpha_EcommerceStore) | Catalog, cart, checkout, reviews, wishlist, admin | http://localhost:5173 | http://localhost:5001 |
+| [Atelier & Oak shop](CodeAlpha_EcommerceStore) | Catalog, cart, checkout, reviews, wishlist, admin | http://localhost:5173 | http://localhost:5001 |
 | [Lumen feed](CodeAlpha_SocialMedia) | Posts, comments, likes, follows, alerts | http://localhost:5174 | http://localhost:5002 |
-| [Keel boards](CodeAlpha_ProjectManagement) | Projects, drag-and-drop tasks, comments, live updates | http://localhost:5175 | http://localhost:5003 |
+| [Keith boards](CodeAlpha_ProjectManagement) | Projects, drag-and-drop tasks, comments, live updates | http://localhost:5175 | http://localhost:5003 |
 
-- 🛒 **Northline shop** — checkout uses a MongoDB transaction, so the Compose database runs as a replica set.
+- 🛒 **Atelier & Oak shop** — checkout uses a MongoDB transaction, so the Compose database runs as a replica set. Checkout records a demo order and does not charge a card.
 - 💬 **Lumen feed** — React Query on the client and Socket.io for alerts.
-- 📋 **Keel boards** — dnd-kit for dragging and Socket.io rooms for live updates.
+- 📋 **Keith boards** — dnd-kit for dragging and Socket.io rooms for live updates.
 - 🧪 **Tests everywhere** — Jest API suites for all three servers, lint for all six packages, production builds for all three clients.
 - 🐳 **One-command startup** — MongoDB replica set, three APIs and three nginx-served clients.
 
@@ -41,9 +41,9 @@ Each app has its own README with the task checklist, API reference and environme
 
 ## 📸 Screenshots
 
-| Northline shop | Lumen feed | Keel boards |
+| Atelier & Oak shop | Lumen feed | Keith boards |
 | --- | --- | --- |
-| ![Northline catalog grid](CodeAlpha_EcommerceStore/docs/shop.png) | ![Lumen feed](CodeAlpha_SocialMedia/docs/feed.png) | ![Keel board](CodeAlpha_ProjectManagement/docs/board.png) |
+| ![Atelier & Oak catalog grid](CodeAlpha_EcommerceStore/docs/shop.png) | ![Lumen feed](CodeAlpha_SocialMedia/docs/feed.png) | ![Keith board](CodeAlpha_ProjectManagement/docs/board.png) |
 
 ![Stoneware mug product page](CodeAlpha_EcommerceStore/docs/product.png)
 
@@ -62,7 +62,7 @@ docker compose exec projects-api npm run seed
 
 Then open http://localhost:5173, http://localhost:5174 and http://localhost:5175.
 
-The stack starts a single-node MongoDB replica set (`rs0`), one API per app, and nginx containers that serve each client build and proxy `/api` to its API. Stop it with `docker compose down` (add `-v` to drop the database volume).
+The stack starts a single-node MongoDB replica set (`rs0`), one API per app, and nginx containers that serve each client build and proxy `/api` to its API. Each API gets its own local `JWT_SECRET`. Before a public deploy, copy `.env.example` to `.env` and set three real secrets (see [DEPLOYMENT.md](DEPLOYMENT.md)). Stop the stack with `docker compose down` (add `-v` to drop the database volume).
 
 ### Manual setup
 
@@ -106,9 +106,9 @@ Every seeded account uses the password `password123`.
 
 | App | Accounts |
 | --- | --- |
-| Northline shop | `demo@codealpha.dev` (shopper), `admin@codealpha.dev` (add, hide, ship) |
+| Atelier & Oak shop | `demo@codealpha.dev` (shopper), `admin@codealpha.dev` (add, hide, ship) |
 | Lumen feed | `demo@codealpha.dev`, `avery@codealpha.dev`, `mina@codealpha.dev` |
-| Keel boards | `demo@codealpha.dev` (board owner), `avery@codealpha.dev` (member) |
+| Keith boards | `demo@codealpha.dev` (board owner), `avery@codealpha.dev` (member) |
 
 ---
 
@@ -133,9 +133,10 @@ Browser (React + Vite)
 ## 🗂 Repository layout
 
 ```text
-CodeAlpha_EcommerceStore/    Northline shop (client, server, docs)
+CodeAlpha_EcommerceStore/    Atelier & Oak shop (client, server, docs)
 CodeAlpha_SocialMedia/       Lumen feed (client, server, docs)
-CodeAlpha_ProjectManagement/ Keel boards (client, server, docs)
+CodeAlpha_ProjectManagement/ Keith boards (client, server, docs)
+shared/api-client.js         Fetch helper used by all three clients
 .github/workflows/ci.yml     Lint, test and build pipeline
 docker-compose.yml           MongoDB replica set, APIs and web clients
 eslint.config.js             Shared client lint rules
@@ -150,8 +151,10 @@ LICENSE                      MIT license
 From the repository root:
 
 ```bash
-npm run lint         # ESLint for three servers and three clients
-npm run test         # Jest API suites for all three servers
+npm run lint         # ESLint for three servers, three clients, and the shared API helper
+npm run test:api     # Jest API suites for all three servers
+npm run test:client  # Vitest for the shared API helper, shop pricing, feed helpers, and board moves
+npm run test         # Both of the above
 npm run build        # Production builds for all three clients
 ```
 
@@ -176,7 +179,6 @@ See [DEPLOYMENT.md](DEPLOYMENT.md) for the production checklist: Compose on a VP
 
 ## 🗺 Roadmap ideas
 
-- 🧪 Client-side test suites alongside the existing API tests
 - 📦 Shared UI package to reduce duplication across the three clients
 - 📚 OpenAPI descriptions for each API
 - 🔁 Refresh-token rotation across all three apps

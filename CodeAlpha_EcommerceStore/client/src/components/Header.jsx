@@ -147,24 +147,29 @@ export default function Header() {
               <Search className="h-[18px] w-[18px]" strokeWidth={1.6} />
             </button>
             <AccountMenu />
-            <Link
-              to={user ? '/wishlist' : '#'}
-              onClick={(event) => {
-                if (!user) {
-                  event.preventDefault();
-                  openAuth('login');
-                }
-              }}
-              className="hidden h-10 w-10 items-center justify-center transition-colors hover:text-brand sm:flex"
-              aria-label="Wishlist"
-            >
-              <Heart className="h-[18px] w-[18px]" strokeWidth={1.6} />
-            </Link>
+            {user ? (
+              <Link
+                to="/wishlist"
+                className="hidden h-10 w-10 items-center justify-center transition-colors hover:text-brand sm:flex"
+                aria-label="Wishlist"
+              >
+                <Heart className="h-[18px] w-[18px]" strokeWidth={1.6} />
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => openAuth('login')}
+                className="hidden h-10 w-10 items-center justify-center transition-colors hover:text-brand sm:flex"
+                aria-label="Wishlist"
+              >
+                <Heart className="h-[18px] w-[18px]" strokeWidth={1.6} />
+              </button>
+            )}
             <button
               type="button"
               onClick={openDrawer}
               className="relative flex h-10 w-10 items-center justify-center transition-colors hover:text-brand"
-              aria-label={count > 0 ? `Your bag, ${count} items` : 'Your bag'}
+              aria-label={count > 0 ? `Your bag, ${count} ${count === 1 ? 'item' : 'items'}` : 'Your bag'}
             >
               <ShoppingBag className="h-[18px] w-[18px]" strokeWidth={1.6} />
               {count > 0 && (

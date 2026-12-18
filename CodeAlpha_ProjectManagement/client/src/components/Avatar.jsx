@@ -23,11 +23,9 @@ export function AvatarStack({ people = [] }) {
 export function PriorityMark({ priority }) {
   if (!priority || priority === 'none') return null;
   const label = PRIORITIES.find((item) => item.id === priority)?.label || priority;
-  const loud = priority === 'high' || priority === 'urgent';
   return (
     <span className={`priority ${priority}`} title={label}>
-      <i aria-hidden="true" />
-      {loud ? label : <span className="sr-only">{label}</span>}
+      {label}
     </span>
   );
 }

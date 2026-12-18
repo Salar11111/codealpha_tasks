@@ -6,7 +6,7 @@ export default function NotFound() {
       <div className="empty">
         <h1>This board is not here</h1>
         <p className="muted">The project may have been archived, or the link is wrong.</p>
-        <Link to="/" className="btn">
+        <Link to="/projects" className="btn">
           All projects
         </Link>
       </div>

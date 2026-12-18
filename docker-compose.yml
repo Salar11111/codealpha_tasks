@@ -16,11 +16,14 @@ services:
       timeout: 5s
       retries: 10
 
+  # Each API signs its own cookies. Set ECOMMERCE_JWT_SECRET, SOCIAL_JWT_SECRET,
+  # and PROJECTS_JWT_SECRET in a root .env before any public deploy.
+  # The defaults below are local-only and already different per app.
   ecommerce-api:
     build: ./CodeAlpha_EcommerceStore/server
     environment:
       MONGO_URI: mongodb://mongo:27017/codealpha_ecommerce?replicaSet=rs0
-      JWT_SECRET: change-me-to-a-long-random-secret-at-least-32-chars
+      JWT_SECRET: ${ECOMMERCE_JWT_SECRET:-local-ecommerce-jwt-secret-not-for-production}
       CLIENT_URL: http://localhost:5173
       PORT: 5001
       NODE_ENV: production
@@ -34,7 +37,7 @@ services:
     build: ./CodeAlpha_SocialMedia/server
     environment:
       MONGO_URI: mongodb://mongo:27017/codealpha_social?replicaSet=rs0
-      JWT_SECRET: change-me-to-a-long-random-secret-at-least-32-chars
+      JWT_SECRET: ${SOCIAL_JWT_SECRET:-local-social-jwt-secret-not-for-production-ok}
       CLIENT_URL: http://localhost:5174
       PORT: 5002
       NODE_ENV: production
@@ -50,7 +53,7 @@ services:
     build: ./CodeAlpha_ProjectManagement/server
     environment:
       MONGO_URI: mongodb://mongo:27017/codealpha_projects?replicaSet=rs0
-      JWT_SECRET: change-me-to-a-long-random-secret-at-least-32-chars
+      JWT_SECRET: ${PROJECTS_JWT_SECRET:-local-projects-jwt-secret-not-for-production}
       CLIENT_URL: http://localhost:5175
       PORT: 5003
       NODE_ENV: production
@@ -61,21 +64,27 @@ services:
         condition: service_healthy
 
   ecommerce-web:
-    build: ./CodeAlpha_EcommerceStore/client
+    build:
+      context: .
+      dockerfile: CodeAlpha_EcommerceStore/client/Dockerfile
     ports:
       - "5173:80"
     depends_on:
       - ecommerce-api
 
   social-web:
-    build: ./CodeAlpha_SocialMedia/client
+    build:
+      context: .
+      dockerfile: CodeAlpha_SocialMedia/client/Dockerfile
     ports:
       - "5174:80"
     depends_on:
       - social-api
 
   projects-web:
-    build: ./CodeAlpha_ProjectManagement/client
+    build:
+      context: .
+      dockerfile: CodeAlpha_ProjectManagement/client/Dockerfile
     ports:
       - "5175:80"
     depends_on:

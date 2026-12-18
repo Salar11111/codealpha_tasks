@@ -901,7 +901,8 @@ export default function Admin() {
                         </div>
                         <p className="mt-1 truncate text-[11.5px] text-muted">
                           {order.user?.name || 'Customer'} · {formatDate(order.createdAt)} ·{' '}
-                          {order.itemCount ?? order.items?.length ?? 0} pieces
+                          {order.itemCount ?? order.items?.length ?? 0}{' '}
+                          {(order.itemCount ?? order.items?.length ?? 0) === 1 ? 'piece' : 'pieces'}
                         </p>
                       </div>
                       <p className="font-serif text-lg">{money(order.total)}</p>

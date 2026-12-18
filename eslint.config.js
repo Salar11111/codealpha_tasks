@@ -5,7 +5,7 @@ import globals from 'globals';
 export default [
   js.configs.recommended,
   {
-    files: ['CodeAlpha_*/client/src/**/*.{js,jsx}'],
+    files: ['CodeAlpha_*/client/src/**/*.{js,jsx}', 'shared/**/*.js'],
     plugins: { react },
     languageOptions: {
       ecmaVersion: 'latest',
@@ -18,5 +18,5 @@ export default [
       'no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' }],
     },
   },
-  { ignores: ['**/node_modules/**', '**/dist/**', '**/build/**', '**/coverage/**'] },
+  { ignores: ['**/node_modules/**', '**/dist/**', '**/build/**', '**/coverage/**', '**/*.test.js'] },
 ];

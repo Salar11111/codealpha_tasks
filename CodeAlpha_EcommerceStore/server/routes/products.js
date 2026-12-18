@@ -70,20 +70,29 @@ router.get(
     const skip = (page - 1) * limit;
     const sortSpec = SORTS[sort] || SORTS.featured;
 
+    const omit = (source, keys) => {
+      const next = { ...source };
+      for (const key of keys) delete next[key];
+      return next;
+    };
+    const categoryScope = omit(filter, ['category']);
+    const optionScope = omit(filter, ['variants']);
+    const priceScope = omit(filter, ['price']);
+
     const [products, total, departments, categories, sizes, colors, priceRange, categoryCounts] =
       await Promise.all([
         Product.find(filter).sort(sortSpec).skip(skip).limit(limit),
         Product.countDocuments(filter),
-        Product.distinct('department', visible),
-        Product.distinct('category', visible),
-        Product.distinct('variants.size', visible),
-        Product.distinct('variants.color', visible),
+        Product.distinct('department', omit(filter, ['department'])),
+        Product.distinct('category', categoryScope),
+        Product.distinct('variants.size', optionScope),
+        Product.distinct('variants.color', optionScope),
         Product.aggregate([
-          { $match: visible },
+          { $match: priceScope },
           { $group: { _id: null, min: { $min: '$price' }, max: { $max: '$price' } } },
         ]),
         Product.aggregate([
-          { $match: visible },
+          { $match: categoryScope },
           { $group: { _id: '$category', count: { $sum: 1 } } },
         ]),
       ]);

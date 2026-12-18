@@ -56,6 +56,9 @@ jobs:
       - name: Lint clients
         run: npm run lint:client
 
+      - name: Run client tests
+        run: npm run test:client
+
       - name: Run Ecommerce API tests
         env:
           MONGO_URI: mongodb://127.0.0.1:27017/codealpha_ecommerce_test?replicaSet=rs0

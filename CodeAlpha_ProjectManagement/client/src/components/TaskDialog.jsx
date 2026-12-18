@@ -13,15 +13,23 @@ export default function TaskDialog({ task, members, liveComment, onClose, onTask
   const [text, setText] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [showLabels, setShowLabels] = useState(false);
+  const [savedNote, setSavedNote] = useState('');
   const chain = useRef(Promise.resolve());
   const [entered, setEntered] = useState(false);
   const dialogRef = useRef(null);
-  const labels = task.labels || [];
-  const checklist = task.checklist || [];
+  const [view, setView] = useState(task);
+  const pending = useRef(0);
+  const taskRef = useRef(task);
+  taskRef.current = task;
+  const labels = view.labels || [];
+  const checklist = view.checklist || [];
   const checkDone = checklist.filter((item) => item.done).length;
   const checkPct = checklist.length ? Math.round((checkDone / checklist.length) * 100) : 0;
-  const columnLabel = COLUMNS.find((column) => column.id === task.column)?.label || task.column;
+  const columnLabel = COLUMNS.find((column) => column.id === view.column)?.label || view.column;
+
+  useEffect(() => {
+    if (pending.current === 0) setView(task);
+  }, [task]);
 
   useEffect(() => {
     api(`/projects/${task.project}/tasks/${task._id}/comments`)
@@ -31,7 +39,7 @@ export default function TaskDialog({ task, members, liveComment, onClose, onTask
 
   useEffect(() => {
     function onKey(event) {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') closeDialog();
       if (event.key !== 'Tab') return;
       const dialog = dialogRef.current;
       if (!dialog) return;
@@ -49,7 +57,7 @@ export default function TaskDialog({ task, members, liveComment, onClose, onTask
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [onClose, title, description, task.title, task.description]);
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => setEntered(true));
@@ -64,6 +72,16 @@ export default function TaskDialog({ task, members, liveComment, onClose, onTask
   }, [liveComment, task._id]);
 
   function patch(partial) {
+    pending.current += 1;
+    setView((current) => {
+      const next = { ...current, ...partial };
+      if (partial.assigneeIds) {
+        next.assignees = partial.assigneeIds
+          .map((id) => members.find((member) => String(member._id) === String(id)))
+          .filter(Boolean);
+      }
+      return next;
+    });
     const run = chain.current
       .then(async () => {
         setError('');
@@ -75,8 +93,12 @@ export default function TaskDialog({ task, members, liveComment, onClose, onTask
         return true;
       })
       .catch((err) => {
+        setView(taskRef.current);
         setError(err.message);
         return false;
+      })
+      .finally(() => {
+        pending.current -= 1;
       });
     chain.current = run.then(
       () => {},
@@ -85,20 +107,32 @@ export default function TaskDialog({ task, members, liveComment, onClose, onTask
     return run;
   }
 
+  const detailsDirty = title.trim() !== view.title || description !== (view.description || '');
+
+  function closeDialog() {
+    if (title.trim() && detailsDirty) patch({ title: title.trim(), description });
+    onClose();
+  }
+
   async function saveDetails(event) {
-    event.preventDefault();
+    event?.preventDefault?.();
     if (!title.trim()) {
       setError('Task title is required');
       return;
     }
+    if (!detailsDirty) return;
     setBusy(true);
-    await patch({ title: title.trim(), description });
+    const saved = await patch({ title: title.trim(), description });
     setBusy(false);
+    if (saved) {
+      setSavedNote('Saved');
+      window.setTimeout(() => setSavedNote(''), 1600);
+    }
   }
 
   function toggleAssignee(id) {
     const key = String(id);
-    const current = (task.assignees || []).map((person) => String(person._id));
+    const current = (view.assignees || []).map((person) => String(person._id));
     const assigneeIds = current.includes(key) ? current.filter((item) => item !== key) : [...current, key];
     patch({ assigneeIds });
   }
@@ -147,7 +181,7 @@ export default function TaskDialog({ task, members, liveComment, onClose, onTask
   }
 
   return (
-    <div className={`drawer-back${entered ? ' open' : ''}`} onMouseDown={onClose}>
+    <div className={`drawer-back${entered ? ' open' : ''}`} onMouseDown={closeDialog}>
       <div
         ref={dialogRef}
         className={`card-modal${entered ? ' open' : ''}`}
@@ -156,7 +190,7 @@ export default function TaskDialog({ task, members, liveComment, onClose, onTask
         aria-labelledby="task-heading"
         onMouseDown={(event) => event.stopPropagation()}
       >
-        <button type="button" className="card-modal-close icon-btn" aria-label="Close" onClick={onClose}>
+        <button type="button" className="card-modal-close icon-btn" aria-label="Close" onClick={closeDialog}>
           <X size={18} />
         </button>
 
@@ -168,7 +202,7 @@ export default function TaskDialog({ task, members, liveComment, onClose, onTask
                   <span key={label} className="chip" style={{ background: labelColor(label) }}>
                     {label}
                     <button type="button" aria-label={`Remove ${label}`} onClick={() => removeLabel(label)}>
-                      ×
+                      <X size={12} />
                     </button>
                   </span>
                 ))}
@@ -181,11 +215,12 @@ export default function TaskDialog({ task, members, liveComment, onClose, onTask
                 className="card-title-input"
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
+                onBlur={saveDetails}
                 required
                 aria-label="Card title"
               />
-              <p className="card-list-meta muted">
-                in list <strong>{columnLabel}</strong>
+              <p className="card-list-meta">
+                <span className={`pill ${view.column}`}>{columnLabel}</span>
               </p>
               <label className="card-section">
                 <span className="card-section-title">
@@ -195,13 +230,17 @@ export default function TaskDialog({ task, members, liveComment, onClose, onTask
                 <textarea
                   value={description}
                   onChange={(event) => setDescription(event.target.value)}
+                  onBlur={saveDetails}
                   placeholder="Add a more detailed description…"
                   rows={4}
                 />
               </label>
-              <button className="btn btn-small" type="submit" disabled={busy}>
-                {busy ? 'Saving…' : 'Save'}
-              </button>
+              <div className="card-save-row">
+                <button className="btn btn-small" type="submit" disabled={busy || !detailsDirty}>
+                  {busy ? 'Saving…' : 'Save'}
+                </button>
+                {savedNote && <span className="saved-note" role="status">{savedNote}</span>}
+              </div>
             </form>
 
             <div className="card-section">
@@ -219,22 +258,34 @@ export default function TaskDialog({ task, members, liveComment, onClose, onTask
                   <i style={{ width: `${checkPct}%` }} />
                 </div>
               )}
-              {checklist.map((item, index) => (
-                <label key={`${item.text}-${index}`} className={item.done ? 'check done' : 'check'}>
-                  <input
-                    type="checkbox"
-                    checked={Boolean(item.done)}
-                    onChange={() =>
-                      patch({
-                        checklist: checklist.map((entry, entryIndex) =>
-                          entryIndex === index ? { ...entry, done: !entry.done } : entry
-                        ),
-                      })
-                    }
-                  />
-                  <span>{item.text}</span>
-                </label>
-              ))}
+              <ul className="check-list">
+                {checklist.map((item, index) => (
+                  <li key={`${item.text}-${index}`} className="check-item">
+                    <label className={item.done ? 'check done' : 'check'}>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(item.done)}
+                        onChange={() =>
+                          patch({
+                            checklist: checklist.map((entry, entryIndex) =>
+                              entryIndex === index ? { ...entry, done: !entry.done } : entry
+                            ),
+                          })
+                        }
+                      />
+                      <span>{item.text}</span>
+                    </label>
+                    <button
+                      type="button"
+                      className="icon-btn check-remove"
+                      aria-label={`Remove ${item.text}`}
+                      onClick={() => patch({ checklist: checklist.filter((_, entryIndex) => entryIndex !== index) })}
+                    >
+                      <X size={14} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
               <form
                 className="comment-row"
                 onSubmit={(event) => {
@@ -246,8 +297,8 @@ export default function TaskDialog({ task, members, liveComment, onClose, onTask
                   });
                 }}
               >
-                <input value={checkDraft} onChange={(event) => setCheckDraft(event.target.value)} placeholder="Add an item" maxLength={120} />
-                <button className="btn btn-small" type="submit">
+                <input value={checkDraft} onChange={(event) => setCheckDraft(event.target.value)} placeholder="Add an item" aria-label="Checklist item" maxLength={120} />
+                <button className="btn btn-small" type="submit" disabled={!checkDraft.trim()}>
                   Add
                 </button>
               </form>
@@ -255,13 +306,13 @@ export default function TaskDialog({ task, members, liveComment, onClose, onTask
 
             <div className="comments card-section">
               <h3 className="card-section-title">Comments</h3>
-              {comments.length === 0 && <p className="muted">No comments yet.</p>}
+              {comments.length === 0 && <p className="muted empty-note">No comments yet.</p>}
               {comments.map((comment) => (
                 <article key={comment._id} className="comment">
                   <Avatar name={comment.author?.name} size="sm" />
                   <div>
-                    <strong>{comment.author?.name}</strong>
-                    <small className="muted"> {when(comment.createdAt)}</small>
+                    <strong>{comment.author?.name || 'Member'}</strong>
+                    <time dateTime={comment.createdAt}>{when(comment.createdAt)}</time>
                     <p>{comment.text}</p>
                   </div>
                 </article>
@@ -271,6 +322,7 @@ export default function TaskDialog({ task, members, liveComment, onClose, onTask
                   value={text}
                   onChange={(event) => setText(event.target.value)}
                   placeholder="Write a comment…"
+                  aria-label="Write a comment"
                   maxLength={500}
                 />
                 <button className="btn btn-small" type="submit" disabled={!text.trim()}>
@@ -281,89 +333,84 @@ export default function TaskDialog({ task, members, liveComment, onClose, onTask
           </div>
 
           <aside className="card-modal-side">
-            <p className="side-label">Add to card</p>
-            <div className="side-actions">
-              <details className="side-panel" open={(task.assignees || []).length > 0}>
-                <summary>
-                  <User size={15} aria-hidden="true" /> Members
-                </summary>
-                <div className="side-panel-body">
-                  {members.map((member) => (
-                    <label key={member._id} className="check">
-                      <input
-                        type="checkbox"
-                        checked={(task.assignees || []).some((person) => String(person._id) === String(member._id))}
-                        onChange={() => toggleAssignee(member._id)}
-                      />
-                      <Avatar name={member.name} size="sm" />
-                      {member.name}
-                    </label>
-                  ))}
-                </div>
-              </details>
-
-              <details className="side-panel" open={showLabels || labels.length > 0}>
-                <summary onClick={() => setShowLabels(true)}>
-                  <Tag size={15} aria-hidden="true" /> Labels
-                </summary>
-                <div className="side-panel-body">
-                  <form className="comment-row" onSubmit={addLabel}>
+            <section className="side-block">
+              <h3>
+                <User size={15} aria-hidden="true" /> People
+              </h3>
+              <div className="member-picks">
+                {members.map((member) => (
+                  <label key={member._id} className="member-pick">
                     <input
-                      value={labelDraft}
-                      onChange={(event) => setLabelDraft(event.target.value)}
-                      placeholder="New label"
-                      maxLength={24}
+                      type="checkbox"
+                      checked={(view.assignees || []).some((person) => String(person._id) === String(member._id))}
+                      onChange={() => toggleAssignee(member._id)}
                     />
-                    <button className="btn btn-small" type="submit" disabled={!labelDraft.trim() || labels.length >= 4}>
-                      Add
-                    </button>
-                  </form>
-                </div>
-              </details>
+                    <Avatar name={member.name} size="sm" />
+                    <span>{member.name}</span>
+                  </label>
+                ))}
+              </div>
+            </section>
 
-              <label className="side-field">
-                <span>
-                  <Calendar size={15} aria-hidden="true" /> Due date
-                </span>
+            <section className="side-block">
+              <h3>
+                <Tag size={15} aria-hidden="true" /> Labels
+              </h3>
+              <form className="comment-row" onSubmit={addLabel}>
                 <input
-                  type="date"
-                  value={dateInputValue(task.dueDate)}
-                  onChange={(event) => patch({ dueDate: event.target.value || null })}
+                  value={labelDraft}
+                  onChange={(event) => setLabelDraft(event.target.value)}
+                  placeholder="New label"
+                  aria-label="New label"
+                  maxLength={24}
                 />
-              </label>
+                <button className="btn btn-small" type="submit" disabled={!labelDraft.trim() || labels.length >= 4}>
+                  Add
+                </button>
+              </form>
+              {labels.length >= 4 && <p className="muted empty-note">Four labels is the limit.</p>}
+            </section>
 
-              <label className="side-field">
-                <span>Priority</span>
-                <select value={task.priority || 'none'} onChange={(event) => patch({ priority: event.target.value })}>
-                  {PRIORITIES.map((priority) => (
-                    <option key={priority.id} value={priority.id}>
-                      {priority.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
+            <label className="side-field">
+              <span>
+                <Calendar size={15} aria-hidden="true" /> Due date
+              </span>
+              <input
+                type="date"
+                value={dateInputValue(view.dueDate)}
+                onChange={(event) => patch({ dueDate: event.target.value || null })}
+              />
+            </label>
 
-            <p className="side-label">Actions</p>
-            <div className="side-actions">
-              <label className="side-field">
-                <span>Move to</span>
-                <select value={task.column} onChange={(event) => patch({ column: event.target.value })}>
-                  {COLUMNS.map((column) => (
-                    <option key={column.id} value={column.id}>
-                      {column.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button className="side-danger" type="button" onClick={remove}>
-                <Trash2 size={15} aria-hidden="true" />
-                Delete card
-              </button>
-            </div>
+            <label className="side-field">
+              <span>Priority</span>
+              <select aria-label="Priority" value={view.priority || 'none'} onChange={(event) => patch({ priority: event.target.value })}>
+                {PRIORITIES.map((priority) => (
+                  <option key={priority.id} value={priority.id}>
+                    {priority.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="side-field">
+              <span>Move to</span>
+              <select aria-label="Move to" value={view.column} onChange={(event) => patch({ column: event.target.value })}>
+                {COLUMNS.map((column) => (
+                  <option key={column.id} value={column.id}>
+                    {column.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <button className="side-danger" type="button" onClick={remove}>
+              <Trash2 size={15} aria-hidden="true" />
+              Delete card
+            </button>
           </aside>
         </div>
-        {error && <p className="error card-modal-error">{error}</p>}
+        {error && <p className="error card-modal-error" role="alert">{error}</p>}
       </div>
     </div>
   );
