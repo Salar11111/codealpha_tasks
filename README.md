@@ -15,6 +15,19 @@
 
 ---
 
+> [!NOTE]
+> **Combined development workspace**
+>
+> This repository is the original combined workspace for the CodeAlpha Full Stack Development internship projects. For submission, each project is maintained in its own repository:
+>
+> - [CodeAlpha_EcommerceStore](https://github.com/Salar11111/CodeAlpha_EcommerceStore)
+> - [CodeAlpha_SocialMedia](https://github.com/Salar11111/CodeAlpha_SocialMedia)
+> - [CodeAlpha_ProjectManagement](https://github.com/Salar11111/CodeAlpha_ProjectManagement)
+>
+> The separate repositories contain the current source code for each project.
+
+---
+
 ## ✨ Why this repo?
 
 Three internship projects tend to become three abandoned folders. This one keeps them together: a storefront, a social feed and a project board, each with its own client, API, tests, seed data and documentation — plus a single Compose stack that brings them all up with one command.
